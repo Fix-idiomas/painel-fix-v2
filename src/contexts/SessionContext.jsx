@@ -33,7 +33,7 @@ function fromDbToSession({ user, tenantId, claim, isOwner, teacherId, tenantName
     role, // "owner" | "admin" | "member"
     teacherId: teacherId ?? null,
     tenantId: tenantId ?? null,
-    tenantName: tenantName ?? "Fix Idiomas",
+    tenantName: tenantName ?? null,
     perms,
   };
 }
@@ -45,7 +45,7 @@ const DEFAULT_SESSION = {
   teacherId: null,
   name: "Usuário",
   tenantId: null,
-  tenantName: "Fix Idiomas",
+  tenantName: null,
   perms: { finance: { read: false, write: false }, classes: { read: false, write: false } },
 };
 
@@ -58,7 +58,7 @@ const ROLE_PRESETS = {
 
 // Hidrata a sessão a partir do DB (fonte da verdade). Reutilizada no mount e
 // em mudanças de autenticação. Retorna a sessão normalizada ou null (sem usuário).
-async function hydrateFromDb(prevTenantName) {
+async function hydrateFromDb() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
@@ -91,7 +91,33 @@ async function hydrateFromDb(prevTenantName) {
     isOwner = ownerOk === true;
   } catch { /* ignore */ }
 
-  return fromDbToSession({ user, tenantId, claim, isOwner, teacherId, tenantName: prevTenantName });
+  // Nome da escola (auditoria A8): marca configurada (tenant_settings.brand_name)
+  // ou, sem marca, o nome cadastrado do tenant. Antes vinha fixo "Fix Idiomas"
+  // para todas as escolas (aparecia no corpo e no assunto dos lembretes).
+  const tenantName = tenantId ? await loadTenantName(tenantId) : null;
+
+  return fromDbToSession({ user, tenantId, claim, isOwner, teacherId, tenantName });
+}
+
+async function loadTenantName(tenantId) {
+  try {
+    const { data: s } = await supabase
+      .from("tenant_settings")
+      .select("brand_name")
+      .eq("tenant_id", tenantId)
+      .maybeSingle();
+    const brand = String(s?.brand_name ?? "").trim();
+    if (brand) return brand;
+
+    const { data: t } = await supabase
+      .from("tenants")
+      .select("name")
+      .eq("id", tenantId)
+      .maybeSingle();
+    return String(t?.name ?? "").trim() || null;
+  } catch {
+    return null;
+  }
 }
 
 const SessionContext = createContext(null);
@@ -100,19 +126,12 @@ export function SessionProvider({ children }) {
   const [session, setSession] = useState(null);
   const [ready, setReady] = useState(false);
 
-  // 1) Hidrata apenas preferências de UI (sem roles/perms falsos)
+  // 1) Sessão padrão até o DB responder. O tenantName que ficava salvo no
+  //    navegador ("Fix Idiomas" para todos, ou o de outra conta) não é mais
+  //    usado — o nome vem do DB (A8); limpamos a chave antiga.
   useEffect(() => {
-    try {
-      const raw = typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
-      const parsed = raw ? JSON.parse(raw) : {};
-      // Por enquanto só garantimos tenantName preferido (se você salva isso)
-      setSession((prev) => ({
-        ...(prev ?? DEFAULT_SESSION),
-        tenantName: parsed.tenantName ?? DEFAULT_SESSION.tenantName,
-      }));
-    } catch {
-      setSession((prev) => prev ?? { ...DEFAULT_SESSION });
-    }
+    setSession((prev) => prev ?? { ...DEFAULT_SESSION });
+    try { localStorage.removeItem(STORAGE_KEY); } catch { /* noop */ }
   }, []);
 
   // 2) Carrega usuário + tenant + claim do DB (fonte da verdade) no mount E a
@@ -126,7 +145,7 @@ export function SessionProvider({ children }) {
       // re-hidratações (token refresh) mantém a sessão atual visível e usável.
       if (firstLoad) setReady(false);
       try {
-        const next = await hydrateFromDb(session?.tenantName);
+        const next = await hydrateFromDb();
         if (active) setSession(next);
       } finally {
         if (active) { setReady(true); firstLoad = false; }
@@ -149,16 +168,7 @@ export function SessionProvider({ children }) {
       active = false;
       sub.subscription?.unsubscribe();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // 3) Persistir só prefs de UI (ex.: tenantName). Nada de role/perms aqui.
-  useEffect(() => {
-    if (!ready || !session) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ tenantName: session.tenantName }));
-    } catch { /* noop */ }
-  }, [session, ready]);
 
   const value = useMemo(() => {
     const s = session ?? DEFAULT_SESSION;

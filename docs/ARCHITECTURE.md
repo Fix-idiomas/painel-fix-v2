@@ -147,8 +147,9 @@ App Router sob `src/app`:
 
 - **`src/contexts/SessionContext.jsx`** (`useSession`) é a fonte da verdade na UI,
   **hidratada do banco**: `current_tenant_id()`, a linha de `user_claims`,
-  `current_teacher_id()` e a checagem de owner. localStorage guarda **só** prefs de
-  UI (ex.: `tenantName`) — nunca papéis/permissões.
+  `current_teacher_id()`, a checagem de owner e o nome da escola (`tenantName` =
+  `tenant_settings.brand_name` ou `tenants.name`). Nada de sessão fica no
+  localStorage — nunca papéis/permissões.
 - **`src/lib/perms.ts`** — helpers puros: `isOwner`, `hasPerm(session, "area.key")`,
   `canEditTurma`, `canEditAluno` (owner faz bypass; senão checa `*.write_own` contra
   o `teacherId`).
