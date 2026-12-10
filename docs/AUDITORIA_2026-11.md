@@ -280,3 +280,7 @@ com calma. Cada item tem **status**, **onde** está e **como foi confirmado**.
   passam a 🚀.
 - **2026-11-25** — A8 corrigido (nome da escola vem do banco) na branch `fix/auditoria-lote-4`.
 - **2026-12-10** — A5 concluído (lint cobre `.jsx`; 5 erros antigos corrigidos), junto com A8 no lote 4.
+- **2026-12-10** — **A11 (novo, relatado pelo usuário):** a saudação da Recepção ("Boa noite, …")
+  e o menu do usuário mostravam o e-mail. A sessão lia `user_metadata.name`, que nenhum
+  usuário tem; o nome fica em `full_name` (o que "Minha conta" edita). Corrigido com
+  [`displayName.ts`](../src/lib/displayName.ts): `full_name` → nome do vínculo → e-mail. ✅

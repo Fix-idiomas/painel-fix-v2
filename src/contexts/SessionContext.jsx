@@ -3,6 +3,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient"; // <- usa o seu client anon
+import { displayNameOf } from "@/lib/displayName";
 
 const STORAGE_KEY = "pf.session.ui"; // só prefs de UI; nada de perms/role "falsos"
 
@@ -29,7 +30,7 @@ function fromDbToSession({ user, tenantId, claim, isOwner, teacherId, tenantName
 
   return {
     userId: user?.id ?? null,
-    name: user?.user_metadata?.name ?? user?.email ?? "Usuário",
+    name: displayNameOf(user, claim),
     role, // "owner" | "admin" | "member"
     teacherId: teacherId ?? null,
     tenantId: tenantId ?? null,
