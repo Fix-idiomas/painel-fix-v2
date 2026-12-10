@@ -137,10 +137,11 @@ com calma. Cada item tem **status**, **onde** está e **como foi confirmado**.
 - **Feito (2026-11-19):** o prune usa `weekdayInTz` (dia da semana em SP). Nenhuma turma tinha
   aula às 21h+ em produção, então nenhuma aula foi perdida.
 
-### A5. `Guard.jsx` chama hooks depois de um `return`, e o lint ignora `.js` e `.jsx` — 🔧
+### A5. `Guard.jsx` chama hooks depois de um `return`, e o lint ignora `.js` e `.jsx` — ✅
 - **Feito:** os hooks do `Guard` vieram para o topo (o lint nos JSX agora passa).
-- **Falta:** fazer o `eslint.config.mjs` cobrir `.js` e `.jsx`. Ao ligar, aparecem 5 erros
-  antigos (`no-unescaped-entities`, `no-html-link-for-pages`) para limpar junto.
+- **Feito (lote 4):** o `eslint.config.mjs` passou a cobrir `.jsx` (antes: 0 de 56 analisados).
+  Os 5 erros antigos (`no-unescaped-entities`, `no-html-link-for-pages`) foram corrigidos;
+  ficam 50 avisos (variáveis não usadas, `<img>`), que não travam o lint.
 - **Onde:** [`Guard.jsx:38`](../src/components/Guard.jsx#L38) e
   [`eslint.config.mjs`](../eslint.config.mjs). Quebra quando `session` volta a `null`
   (logout). O `npm run lint` não analisa nenhum `.js` ou `.jsx`, que é quase toda a UI.
@@ -278,3 +279,4 @@ com calma. Cada item tem **status**, **onde** está e **como foi confirmado**.
 - **2026-11-25** — lote 3 (A4, A6, A7, A10, M1) em produção; todos os ✅ anteriores
   passam a 🚀.
 - **2026-11-25** — A8 corrigido (nome da escola vem do banco) na branch `fix/auditoria-lote-4`.
+- **2026-12-10** — A5 concluído (lint cobre `.jsx`; 5 erros antigos corrigidos), junto com A8 no lote 4.

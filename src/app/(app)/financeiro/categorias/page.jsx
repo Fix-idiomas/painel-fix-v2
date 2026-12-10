@@ -385,7 +385,7 @@ export default function CategoriasPage() {
       <p className="text-xs text-[var(--p-text-muted)]">
         Categorias são usadas para classificar gastos. Você pode digitar uma
         categoria livre direto no formulário de lançamento; ela aparecerá
-        aqui marcada como "texto livre".
+        aqui marcada como “texto livre”.
       </p>
 
       {/* Modais */}

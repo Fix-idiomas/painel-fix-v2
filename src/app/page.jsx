@@ -246,7 +246,7 @@ export default function HomePage() {
                 </li>
                 <li className="flex gap-2">
                   <span className="text-slate-400 mt-0.5">✕</span>
-                  Falam com "a sua escola". Nunca com você.
+                  Falam com “a sua escola”. Nunca com você.
                 </li>
               </ul>
             </div>
