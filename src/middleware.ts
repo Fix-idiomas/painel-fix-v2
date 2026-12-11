@@ -21,6 +21,11 @@ export async function middleware(req: NextRequest) {
     return res;
   }
 
+  // Documentos públicos de descoberta (OAuth/MCP): clientes MCP leem sem login.
+  if (pathname.startsWith('/.well-known/')) {
+    return res;
+  }
+
   // Bloqueia rotas de debug em produção (NODE_ENV === 'production' cobre
   // tanto deploys de produção quanto de preview no Vercel).
   if (

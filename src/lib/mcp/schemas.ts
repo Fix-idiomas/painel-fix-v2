@@ -1,0 +1,54 @@
+// Validação dos parâmetros das ferramentas MCP (zod 4, objetos estritos:
+// qualquer campo a mais é recusado). O SDK valida antes de chamar a ferramenta
+// e a ferramenta valida de novo (defesa em profundidade).
+import { z } from "zod";
+
+const ANO_MIN = 2020;
+const ANO_MAX = 2100;
+
+function isRealDate(s: string): boolean {
+  const [y, m, d] = s.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+export const dataSchema = z
+  .string()
+  .max(10)
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use o formato AAAA-MM-DD (ex.: 2026-12-11).")
+  .refine(isRealDate, "Data inexistente.")
+  .refine(
+    (s) => s >= `${ANO_MIN}-01-01` && s <= `${ANO_MAX}-12-31`,
+    `Data fora do intervalo aceito (${ANO_MIN}–${ANO_MAX}).`
+  );
+
+export const mesSchema = z.number().int().min(1).max(12);
+export const anoSchema = z.number().int().min(ANO_MIN).max(ANO_MAX);
+
+export const contasDoDiaInput = z.strictObject({
+  data: dataSchema
+    .optional()
+    .describe("Data no formato AAAA-MM-DD. Se omitida, usa hoje (fuso de São Paulo)."),
+});
+
+const mesAnoShape = {
+  mes: mesSchema.optional().describe("Mês de 1 a 12. Se omitido, usa o mês atual (fuso de São Paulo)."),
+  ano: anoSchema.optional().describe("Ano com 4 dígitos. Se omitido, usa o ano atual."),
+};
+
+export const resumoDoMesInput = z.strictObject(mesAnoShape);
+export const mensalidadesDoMesInput = z.strictObject(mesAnoShape);
+export const alunosAtivosInput = z.strictObject({});
+
+export type ContasDoDiaArgs = z.infer<typeof contasDoDiaInput>;
+export type MesAnoArgs = z.infer<typeof resumoDoMesInput>;
+
+// Resolve mês/ano (com padrão no mês atual de SP) → "YYYY-MM-01" e o 1º dia do mês seguinte.
+export function resolveMonth(args: MesAnoArgs, today: string) {
+  const ano = args.ano ?? Number(today.slice(0, 4));
+  const mes = args.mes ?? Number(today.slice(5, 7));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const inicio = `${ano}-${pad(mes)}-01`;
+  const prox = mes === 12 ? `${ano + 1}-01-01` : `${ano}-${pad(mes + 1)}-01`;
+  return { ano, mes, inicio, proximo: prox, rotulo: `${pad(mes)}/${ano}` };
+}
