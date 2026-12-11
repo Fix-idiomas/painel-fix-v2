@@ -12,14 +12,17 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.95.2",
+    "@modelcontextprotocol/server": "2.4.0",
     "@supabase/auth-helpers-nextjs": "^0.10.0",
     "@supabase/supabase-js": "^2.119.2",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.544.0",
+    "mcp-handler": "2.4.0",
     "next": "^15.5.15",
     "pdfjs-dist": "^4.4.168",
     "react": "19.1.0",
-    "react-dom": "19.1.0"
+    "react-dom": "19.1.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
