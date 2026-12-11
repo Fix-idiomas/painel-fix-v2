@@ -137,7 +137,7 @@ com calma. Cada item tem **status**, **onde** está e **como foi confirmado**.
 - **Feito (2026-11-19):** o prune usa `weekdayInTz` (dia da semana em SP). Nenhuma turma tinha
   aula às 21h+ em produção, então nenhuma aula foi perdida.
 
-### A5. `Guard.jsx` chama hooks depois de um `return`, e o lint ignora `.js` e `.jsx` — ✅
+### A5. `Guard.jsx` chama hooks depois de um `return`, e o lint ignora `.js` e `.jsx` — 🚀
 - **Feito:** os hooks do `Guard` vieram para o topo (o lint nos JSX agora passa).
 - **Feito (lote 4):** o `eslint.config.mjs` passou a cobrir `.jsx` (antes: 0 de 56 analisados).
   Os 5 erros antigos (`no-unescaped-entities`, `no-html-link-for-pages`) foram corrigidos;
@@ -182,7 +182,7 @@ com calma. Cada item tem **status**, **onde** está e **como foi confirmado**.
   fora do check, `sent_at` nulo, `tenant_id` enviado pelo frontend). Corrigido; exige a
   migration `20261119_finance_reminders_log_tenant_default.sql` (DEFAULT no `tenant_id`).
 
-### A8. Os e-mails de cobrança saem como "Fix Idiomas" para todas as escolas — ✅
+### A8. Os e-mails de cobrança saem como "Fix Idiomas" para todas as escolas — 🚀
 - **Onde:** [`SessionContext.jsx`](../src/contexts/SessionContext.jsx) (o `tenantName`
   nunca é lido do banco), usado em
   [`mensalidades/page.jsx:168`](../src/app/(app)/financeiro/mensalidades/page.jsx#L168). **[código]**
@@ -283,4 +283,6 @@ com calma. Cada item tem **status**, **onde** está e **como foi confirmado**.
 - **2026-12-10** — **A11 (novo, relatado pelo usuário):** a saudação da Recepção ("Boa noite, …")
   e o menu do usuário mostravam o e-mail. A sessão lia `user_metadata.name`, que nenhum
   usuário tem; o nome fica em `full_name` (o que "Minha conta" edita). Corrigido com
-  [`displayName.ts`](../src/lib/displayName.ts): `full_name` → nome do vínculo → e-mail. ✅
+  [`displayName.ts`](../src/lib/displayName.ts): `full_name` → nome do vínculo → e-mail. 🚀
+- **2026-12-11** — lote 4 (A5, A8, A11) em produção (PR #7). Sessão validada no navegador com
+  renovação de token após hibernação.
