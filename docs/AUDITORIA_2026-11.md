@@ -137,10 +137,11 @@ com calma. Cada item tem **status**, **onde** está e **como foi confirmado**.
 - **Feito (2026-11-19):** o prune usa `weekdayInTz` (dia da semana em SP). Nenhuma turma tinha
   aula às 21h+ em produção, então nenhuma aula foi perdida.
 
-### A5. `Guard.jsx` chama hooks depois de um `return`, e o lint ignora `.js` e `.jsx` — 🔧
+### A5. `Guard.jsx` chama hooks depois de um `return`, e o lint ignora `.js` e `.jsx` — ✅
 - **Feito:** os hooks do `Guard` vieram para o topo (o lint nos JSX agora passa).
-- **Falta:** fazer o `eslint.config.mjs` cobrir `.js` e `.jsx`. Ao ligar, aparecem 5 erros
-  antigos (`no-unescaped-entities`, `no-html-link-for-pages`) para limpar junto.
+- **Feito (lote 4):** o `eslint.config.mjs` passou a cobrir `.jsx` (antes: 0 de 56 analisados).
+  Os 5 erros antigos (`no-unescaped-entities`, `no-html-link-for-pages`) foram corrigidos;
+  ficam 50 avisos (variáveis não usadas, `<img>`), que não travam o lint.
 - **Onde:** [`Guard.jsx:38`](../src/components/Guard.jsx#L38) e
   [`eslint.config.mjs`](../eslint.config.mjs). Quebra quando `session` volta a `null`
   (logout). O `npm run lint` não analisa nenhum `.js` ou `.jsx`, que é quase toda a UI.
@@ -181,10 +182,16 @@ com calma. Cada item tem **status**, **onde** está e **como foi confirmado**.
   fora do check, `sent_at` nulo, `tenant_id` enviado pelo frontend). Corrigido; exige a
   migration `20261119_finance_reminders_log_tenant_default.sql` (DEFAULT no `tenant_id`).
 
-### A8. Os e-mails de cobrança saem como "Fix Idiomas" para todas as escolas — ⬜
+### A8. Os e-mails de cobrança saem como "Fix Idiomas" para todas as escolas — ✅
 - **Onde:** [`SessionContext.jsx`](../src/contexts/SessionContext.jsx) (o `tenantName`
   nunca é lido do banco), usado em
   [`mensalidades/page.jsx:168`](../src/app/(app)/financeiro/mensalidades/page.jsx#L168). **[código]**
+- **Detalhe:** o remetente já usava o `brand_name` (rota `send-mail` e cron). O erro estava
+  no corpo e no assunto do lembrete manual, que usavam `session.tenantName`, fixo em
+  "Fix Idiomas" (padrão do código e valor salvo no navegador).
+- **Correção:** a sessão carrega o nome do banco (`tenant_settings.brand_name`, senão
+  `tenants.name`); o valor salvo no navegador deixa de ser usado e é apagado. Testado com
+  usuário comum: lê o nome da própria escola, não o de outra.
 
 ### A9. Aluno inativo continua com mensalidades pendentes — ❎ (comportamento correto)
 - **Observação:** inativar só muda o status; as pendências que já existem continuam.
@@ -271,3 +278,9 @@ com calma. Cada item tem **status**, **onde** está e **como foi confirmado**.
   aplicada em produção (0 tabelas públicas sem RLS).
 - **2026-11-25** — lote 3 (A4, A6, A7, A10, M1) em produção; todos os ✅ anteriores
   passam a 🚀.
+- **2026-11-25** — A8 corrigido (nome da escola vem do banco) na branch `fix/auditoria-lote-4`.
+- **2026-12-10** — A5 concluído (lint cobre `.jsx`; 5 erros antigos corrigidos), junto com A8 no lote 4.
+- **2026-12-10** — **A11 (novo, relatado pelo usuário):** a saudação da Recepção ("Boa noite, …")
+  e o menu do usuário mostravam o e-mail. A sessão lia `user_metadata.name`, que nenhum
+  usuário tem; o nome fica em `full_name` (o que "Minha conta" edita). Corrigido com
+  [`displayName.ts`](../src/lib/displayName.ts): `full_name` → nome do vínculo → e-mail. ✅

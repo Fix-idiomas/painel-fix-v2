@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 export default function TesteEmailPage() {
   const [to, setTo] = useState("");
@@ -74,7 +75,7 @@ export default function TesteEmailPage() {
           >
             {sending ? "Enviando…" : "Enviar e-mail"}
           </button>
-          <a href="/" className="border rounded px-3 py-2">Voltar</a>
+          <Link href="/" className="border rounded px-3 py-2">Voltar</Link>
         </div>
       </form>
     </main>
