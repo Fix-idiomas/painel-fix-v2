@@ -2,7 +2,7 @@
 "use client";
 
 import { todaySP, currentMonthSP } from "@/lib/tz";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSession } from "@/contexts/SessionContext";
 import { financeGateway } from "@/lib/financeGateway";
 import { computeRevenueKPIs } from "@/lib/finance";
@@ -16,13 +16,13 @@ import {
   Clock,
   RotateCcw,
   XCircle,
-  MoreHorizontal,
   Download,
   Send,
   Sparkles,
   UserPlus,
   Loader2,
 } from "lucide-react";
+import ActionsMenu from "@/components/ActionsMenu";
 import AppModal, { FormError, ModalActions } from "@/components/AppModal";
 
 // ─── Helpers ──────────────────────────────────────────────────────
@@ -1287,43 +1287,19 @@ function SumCard({ label, value, tone }) {
 }
 
 function RowActions({ row, busy, onMarkPaid, onReopen, onCancel }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    function handler(e) {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    }
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [open]);
-
   const canMarkPaid = row.status === "pending";
   const canReopenAct = row.status === "paid" || row.status === "canceled";
   const canCancelAct = row.status !== "canceled";
 
-  function run(fn) {
-    setOpen(false);
-    fn();
-  }
-
   return (
-    <div ref={ref} className="relative inline-block">
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => setOpen((v) => !v)}
-        className="rounded p-1.5 text-[var(--p-text-muted)] hover:bg-[var(--p-surface-2)] disabled:opacity-50"
-        aria-label="Ações"
-      >
-        {busy ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <MoreHorizontal className="h-4 w-4" />
-        )}
-      </button>
-      {open && (
-        <div className="absolute right-0 z-20 mt-1 w-44 overflow-hidden rounded-lg border border-[var(--p-border)] bg-[var(--p-surface)] shadow-lg">
+    <ActionsMenu busy={busy}>
+      {(close) => {
+        const run = (fn) => {
+          close();
+          fn();
+        };
+        return (
+        <>
           {canMarkPaid && (
             <button
               type="button"
@@ -1353,9 +1329,10 @@ function RowActions({ row, busy, onMarkPaid, onReopen, onCancel }) {
               <XCircle className="h-4 w-4" /> Cancelar
             </button>
           )}
-        </div>
-      )}
-    </div>
+        </>
+        );
+      }}
+    </ActionsMenu>
   );
 }
 
