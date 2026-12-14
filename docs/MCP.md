@@ -47,6 +47,25 @@ cliente MCP ──► /api/mcp
 **Sem service role:** o MCP nunca usa a chave de serviço. As consultas rodam com o token
 do próprio usuário, então valem as mesmas regras de acesso (RLS) do app.
 
+### Token do MCP é somente leitura no banco
+
+`db/migrations/20261214_mcp_token_somente_leitura.sql` garante o "só leitura" na
+**credencial**, não só no código do MCP. Tokens OAuth (têm a claim `client_id`; a sessão
+do app não tem):
+
+- **API de dados:** a função `public.mcp_somente_leitura()` roda antes de toda requisição
+  REST (`pgrst.db_pre_request`). Para tokens OAuth só passam `GET`/`HEAD` (RPC via GET roda
+  em transação READ ONLY) e o `POST /mcp_call_log`. O resto (inclusive `POST /rpc/...`)
+  recebe **403** "Clientes OAuth (MCP) têm acesso somente leitura."
+- **Storage:** policies RESTRICTIVE em `storage.objects` bloqueiam upload/alteração/remoção.
+- **Auth API** (`PUT /auth/v1/user` etc.): o próprio Supabase já recusa tokens OAuth.
+
+Validado em produção em 2026-12-14 com um token OAuth real (escritas → 403, leituras → 200)
+e com baixa/reabertura de mensalidade no app (sessão normal não é afetada).
+
+**Desfazer em emergência:**
+`alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';`
+
 ### Variáveis de ambiente (Vercel, só servidor)
 
 | Variável | Valor |
@@ -94,6 +113,12 @@ habilitada. Antes de liberar: nova revisão de segurança, confirmação explíc
 antes de gravar (resumo + código de confirmação de uso único) e registro do id alterado
 no `mcp_call_log`.
 
+Objetivo de longo prazo: o MCP poder gravar, alterar, apagar e chamar funções de escrita
+em todo o app **conforme as permissões do usuário**. Caminho: as regras de negócio viram
+funções SQL (RPC) usadas pelo app e pelo MCP, e o `mcp_somente_leitura()` passa a liberar
+apenas uma **lista de RPCs de escrita aprovadas** — cada uma checando permissões no banco
+(RLS + `is_admin_or_*`). Nunca um desbloqueio geral.
+
 ## Pendências de segurança (próximas fases)
 
 1. **Chaves de assinatura assimétricas no Supabase** (hoje HS256; o JWKS público está
@@ -108,3 +133,8 @@ no `mcp_call_log`.
 7. **Servidor OAuth do Supabase está em beta** — acompanhar mudanças.
 8. **Dados enviados a terceiros:** nomes e valores vão para o provedor da IA a cada
    consulta. Manter o mínimo e desligar o uso de conversas para treino nas plataformas.
+9. **Regras de cálculo duplicadas** entre o MCP (`format.ts`, `tools/*`) e o app
+   (`financeKpisGateway`, `paymentGateway`, páginas). Divergências conhecidas: o card
+   "Resumo do mês" conta recebido por `paid_at`, ignora outras receitas e soma repasse a
+   professores; `mensalidades_do_mes` filtra por `competence_month` e a tela por `due_date`
+   (hoje sem diferença nos dados). Unificar em RPCs depois de definir o critério oficial.
