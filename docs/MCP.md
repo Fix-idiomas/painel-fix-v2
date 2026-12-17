@@ -53,11 +53,24 @@ do próprio usuário, então valem as mesmas regras de acesso (RLS) do app.
 **credencial**, não só no código do MCP. Tokens OAuth (têm a claim `client_id`; a sessão
 do app não tem):
 
-- **API de dados:** a função `public.mcp_somente_leitura()` roda antes de toda requisição
-  REST (`pgrst.db_pre_request`). Para tokens OAuth só passam `GET`/`HEAD` (RPC via GET roda
-  em transação READ ONLY) e o `POST /mcp_call_log`. O resto (inclusive `POST /rpc/...`)
-  recebe **403** "Clientes OAuth (MCP) têm acesso somente leitura."
-- **Storage:** policies RESTRICTIVE em `storage.objects` bloqueiam upload/alteração/remoção.
+- **API de dados — LISTA FECHADA** (desde `20261217_mcp_lista_fechada.sql`): a função
+  `public.mcp_somente_leitura()` roda antes de toda requisição REST
+  (`pgrst.db_pre_request`). Para tokens OAuth só passam:
+  - `GET`/`HEAD /rpc/<função>` se a função estiver na lista `c_leitura` do hook
+    (hoje: `fin_resumo_mes`, `mcp_contas_do_dia`, `mcp_mensalidades_do_mes`,
+    `mcp_alunos_ativos`). RPC via GET roda em transação READ ONLY;
+  - `GET`/`HEAD`/`POST /mcp_call_log` (limite de uso e registro de chamadas).
+
+  Todo o resto — **inclusive ler tabelas direto** (`GET /students` etc.), outras RPCs e
+  `/rpc/graphql` — recebe **403** "Clientes OAuth (MCP) só podem usar as funções aprovadas."
+  As funções `mcp_*` são `SECURITY INVOKER` (o RLS do usuário vale) e devolvem só as
+  colunas que a ferramenta usa.
+- **Nova ferramenta = nova função na lista.** Leitura: função `SECURITY INVOKER`, colunas
+  mínimas, `revoke` de `anon`, e o nome em `c_leitura`. Escrita (futuro): lista própria,
+  `POST`, checagem de permissão (`is_admin_or_*`), `tenant_can_write()`, auditoria e
+  confirmação em duas etapas.
+- **Storage:** policies RESTRICTIVE em `storage.objects` bloqueiam leitura (fotos de
+  alunos), upload, alteração e remoção.
 - **Auth API** (`PUT /auth/v1/user` etc.): o próprio Supabase já recusa tokens OAuth.
 
 Validado em produção em 2026-12-14 com um token OAuth real (escritas → 403, leituras → 200)
@@ -65,6 +78,13 @@ e com baixa/reabertura de mensalidade no app (sessão normal não é afetada).
 
 **Desfazer em emergência:**
 `alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';`
+(desliga o hook inteiro: tokens OAuth voltam a ler e GRAVAR o que o RLS permitir — usar só
+por minutos; o ideal é reaplicar a versão anterior da função.)
+
+> **Ordem de deploy da lista fechada:** (A) `20261217_mcp_funcoes_leitura.sql` — só cria
+> as funções `mcp_*`; (B) deploy do código (ferramentas usando as RPCs); (C)
+> `20261217_mcp_lista_fechada.sql` — liga o bloqueio. Fora dessa ordem, ou o código novo
+> chama funções que não existem, ou o código antigo (que lia tabelas) é bloqueado.
 
 ### Variáveis de ambiente (Vercel, só servidor)
 
@@ -133,8 +153,6 @@ apenas uma **lista de RPCs de escrita aprovadas** — cada uma checando permiss�
 7. **Servidor OAuth do Supabase está em beta** — acompanhar mudanças.
 8. **Dados enviados a terceiros:** nomes e valores vão para o provedor da IA a cada
    consulta. Manter o mínimo e desligar o uso de conversas para treino nas plataformas.
-9. **Regras de cálculo duplicadas** entre o MCP (`format.ts`, `tools/*`) e o app
-   (`financeKpisGateway`, `paymentGateway`, páginas). Divergências conhecidas: o card
-   "Resumo do mês" conta recebido por `paid_at`, ignora outras receitas e soma repasse a
-   professores; `mensalidades_do_mes` filtra por `competence_month` e a tela por `due_date`
-   (hoje sem diferença nos dados). Unificar em RPCs depois de definir o critério oficial.
+9. **Regras de cálculo duplicadas:** o resumo do mês já é único (`fin_resumo_mes`, usado
+   pela página Financeiro e pelo MCP). Ainda divergem: `mensalidades_do_mes` filtra por
+   `competence_month` e a tela por `due_date` (hoje sem diferença nos dados).
