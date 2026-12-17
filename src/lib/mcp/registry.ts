@@ -46,9 +46,11 @@ export const READ_TOOLS: ToolDef[] = [
     kind: "read",
     title: "Resumo do mês",
     description:
-      "Totais do mês: entradas (mensalidades e outras receitas), saídas (gastos) e saldo realizado e previsto, " +
-      "mais a lista de contas pendentes a pagar e a receber. Critério: vencimento dentro do mês, como no " +
-      "Dashboard financeiro; cancelados não entram. Leia o campo 'avisos'.",
+      "Totais do mês: entradas (mensalidades e outras receitas), saídas (gastos), saldo realizado e previsto, " +
+      "caixa do mês (o que foi efetivamente pago dentro do mês) e repasse ESTIMADO a professores (aulas × valor " +
+      "da hora, no período de pagamento que termina no mês; entra só no saldo previsto), mais a lista de contas " +
+      "pendentes a pagar e a receber. Critério: vencimento dentro do mês (dia 01 ao último), o mesmo da tela " +
+      "Financeiro; cancelados não entram. Leia o campo 'avisos'.",
     inputSchema: resumoDoMesInput,
     run: resumoDoMes,
   },

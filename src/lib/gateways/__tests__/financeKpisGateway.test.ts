@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // financeKpisGateway importa supabaseClient (lança sem env) e os sub-gateways.
 // Mockamos tudo: getCombinedRevenueKpis só combina listPayments + listOtherRevenues.
-vi.mock("@/lib/supabaseClient", () => ({ supabase: {} }));
+const rpc = vi.fn();
+vi.mock("@/lib/supabaseClient", () => ({ supabase: { rpc } }));
 
 const listPayments = vi.fn();
 const listOtherRevenues = vi.fn();
@@ -50,5 +51,24 @@ describe("financeKpisGateway.getCombinedRevenueKpis", () => {
     const kpis = await financeKpisGateway.getCombinedRevenueKpis({ ym: "2026-07" });
     expect(kpis.received).toBe(75);
     expect(kpis.total).toBe(75);
+  });
+});
+
+describe("financeKpisGateway.getMonthlySummary", () => {
+  it("chama a RPC fin_resumo_mes via GET com ano/mês do ym e sem pendentes", async () => {
+    const resumo = { mes: 12, ano: 2026, saldo: { realizado: 1, previsto: 2 } };
+    rpc.mockResolvedValue({ data: resumo, error: null });
+    const r = await financeKpisGateway.getMonthlySummary({ ym: "2026-12" });
+    expect(r).toBe(resumo);
+    expect(rpc).toHaveBeenCalledWith(
+      "fin_resumo_mes",
+      { p_ano: 2026, p_mes: 12, p_pendentes: false },
+      { get: true }
+    );
+  });
+
+  it("não engole erro do banco (RLS/permissão)", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "permission denied", code: "42501" } });
+    await expect(financeKpisGateway.getMonthlySummary({ ym: "2026-12" })).rejects.toThrow();
   });
 });

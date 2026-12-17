@@ -102,36 +102,25 @@ describe("contas_do_dia", () => {
 });
 
 describe("resumo_do_mes", () => {
-  it("soma entradas e saídas pelo vencimento no mês e calcula o saldo", async () => {
-    db._tableResults.expense_entries = [
-      {
-        data: [
-          { title_snapshot: "Aluguel", category: "Imóvel", amount: 3000, status: "paid", due_date: "2026-12-05" },
-          { title_snapshot: "Luz", category: "Contas", amount: 200, status: "pending", due_date: "2026-12-20" },
-        ],
-        error: null,
-      },
-      { data: null, error: null, count: 5 } as never,
-    ];
-    db._tableResults.payments = {
-      data: [
-        { student_name_snapshot: "Ana", amount: 500, status: "paid", due_date: "2026-12-10" },
-        { student_name_snapshot: "Bia", amount: 400, status: "pending", due_date: "2026-12-08" },
-      ],
-      error: null,
-    };
-    db._tableResults.other_revenues = { data: [{ title: "Material", amount: 100, status: "paid", due_date: "2026-12-02" }], error: null };
+  it("usa a RPC fin_resumo_mes (regra única no banco) via GET, com pendentes", async () => {
+    const resumo = { mes: 12, ano: 2026, saldo: { realizado: 2000, previsto: 8227.49 }, avisos: [] };
+    db._rpcResults.fin_resumo_mes = { data: resumo, error: null };
 
     const r = await resumoDoMes(db, { mes: 12, ano: 2026 }, TODAY);
 
-    expect(r.entradas.total).toEqual({ quantidade: 3, previsto: 1000, realizado: 600, pendente: 400, atrasado: 400 });
-    expect(r.saidas.gastos).toEqual({ quantidade: 2, previsto: 3200, realizado: 3000, pendente: 200, atrasado: 0 });
-    expect(r.saldo).toEqual({ realizado: -2400, previsto: -2200 });
-    expect(r.pendentes.a_pagar).toEqual([{ descricao: "Luz", categoria: "Contas", vencimento: "2026-12-20", valor: 200, status: "pendente" }]);
-    expect(r.pendentes.a_receber_mensalidades).toEqual([{ aluno: "Bia", vencimento: "2026-12-08", valor: 400, status: "atrasado" }]);
+    expect(r).toEqual(resumo);
+    expect(db.rpc).toHaveBeenCalledWith("fin_resumo_mes", { p_ano: 2026, p_mes: 12, p_pendentes: true }, { get: true });
+  });
 
-    expect(calls("payments", "gte")[0].args).toEqual(["due_date", "2026-12-01"]);
-    expect(calls("payments", "lt")[0].args).toEqual(["due_date", "2027-01-01"]);
+  it("sem parâmetros usa o mês de hoje (fuso SP)", async () => {
+    db._rpcResults.fin_resumo_mes = { data: {}, error: null };
+    await resumoDoMes(db, {}, TODAY);
+    expect(db.rpc).toHaveBeenCalledWith("fin_resumo_mes", { p_ano: 2026, p_mes: 12, p_pendentes: true }, { get: true });
+  });
+
+  it("erro do banco vira mensagem genérica (detalhe só no log do servidor)", async () => {
+    db._rpcResults.fin_resumo_mes = { data: null, error: { message: "permission denied for function fin_resumo_mes" } };
+    await expect(resumoDoMes(db, { mes: 12, ano: 2026 }, TODAY)).rejects.toThrow("Falha ao consultar resumo do mês.");
   });
 });
 
