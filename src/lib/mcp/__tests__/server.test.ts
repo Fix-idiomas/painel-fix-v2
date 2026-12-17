@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createSupabaseMock, type SupabaseMock } from "@/lib/gateways/__tests__/supabaseMock";
 import { runTool, registerTools } from "../server";
-import { READ_TOOLS, type ToolDef } from "../registry";
+import { READ_TOOLS, WRITE_TOOLS, type ToolDef } from "../registry";
 import { LIMITES } from "../callLog";
+import { AvisoError } from "../format";
 import { ipAllowed, MAX_POR_IP, _resetIpLimiter } from "../ipRateLimit";
 
 const DONO = "20080af0-4102-4f78-a700-682e018d1641";
@@ -84,14 +85,31 @@ describe("runTool", () => {
 });
 
 describe("registerTools", () => {
-  it("registra as 4 ferramentas de leitura, todas marcadas como somente leitura", () => {
+  it("registra 4 de leitura (somente leitura) e 2 de escrita (não somente leitura)", () => {
     const registerTool = vi.fn();
     registerTools({ registerTool }, deps());
-    expect(registerTool.mock.calls.map((c) => c[0])).toEqual(["contas_do_dia", "resumo_do_mes", "mensalidades_do_mes", "alunos_ativos"]);
-    for (const c of registerTool.mock.calls) {
+    expect(registerTool.mock.calls.map((c) => c[0])).toEqual([
+      "contas_do_dia", "resumo_do_mes", "mensalidades_do_mes", "alunos_ativos",
+      "preparar_baixa_mensalidades", "confirmar_baixa_mensalidades",
+    ]);
+    for (const c of registerTool.mock.calls.slice(0, 4)) {
       expect(c[1].annotations).toEqual({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
     }
+    for (const c of registerTool.mock.calls.slice(4)) {
+      expect(c[1].annotations).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false });
+    }
     expect(READ_TOOLS.every((t) => t.kind === "read")).toBe(true);
+    expect(WRITE_TOOLS.every((t) => t.kind === "write")).toBe(true);
+  });
+
+  it("log de escrita guarda só a quantidade de ids, a data e o código — nunca os ids", async () => {
+    await runTool(fakeTool(async () => ({})), { ids: ["a", "b", "c"], pago_em: "2026-12-16" }, ctx, deps());
+    expect(insertedLogs()[0].params).toEqual({ qtd_ids: 3, pago_em: "2026-12-16" });
+  });
+
+  it("AvisoError do banco vira a mensagem para o usuário", async () => {
+    const r = await runTool(fakeTool(async () => { throw new AvisoError("este código já foi usado; nada foi alterado de novo."); }), {}, ctx, deps());
+    expect(r).toMatchObject({ isError: true, content: [{ text: "este código já foi usado; nada foi alterado de novo." }] });
   });
 });
 

@@ -2,7 +2,8 @@
 // autenticação já verificada (withMcpAuth) → limite por usuário → ferramenta
 // (com o token do usuário, sob RLS) → registro no mcp_call_log → resposta.
 import { todaySP } from "@/lib/tz";
-import { READ_TOOLS, WRITE_TOOLS_PLANEJADAS, type ToolDef } from "./registry";
+import { READ_TOOLS, WRITE_TOOLS, type ToolDef } from "./registry";
+import { AvisoError } from "./format";
 import { checkRateLimit, logCall, type CallStatus } from "./callLog";
 import { userClient as defaultUserClient } from "./auth";
 import type { Db } from "./tools/common";
@@ -23,14 +24,17 @@ function erro(texto: string) {
   return { content: [{ type: "text" as const, text: texto }], isError: true };
 }
 
-// Só data/mês/ano chegam aqui (schemas estritos) — seguro para o log.
+// Só campos sem dado pessoal vão para o log: data/mês/ano/pago_em, a QUANTIDADE
+// de ids e o código de confirmação (o detalhe de cada baixa fica em mcp_audit_log).
 function paramsParaLog(args: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (args && typeof args === "object") {
-    for (const k of ["data", "mes", "ano"]) {
-      const v = (args as Record<string, unknown>)[k];
-      if (typeof v === "string" || typeof v === "number") out[k] = v;
+    const a = args as Record<string, unknown>;
+    for (const k of ["data", "mes", "ano", "pago_em", "codigo_confirmacao"]) {
+      const v = a[k];
+      if ((typeof v === "string" && v.length <= 40) || typeof v === "number") out[k] = v;
     }
+    if (Array.isArray(a.ids)) out.qtd_ids = a.ids.length;
   }
   return out;
 }
@@ -67,6 +71,7 @@ export async function runTool(tool: ToolDef, args: unknown, ctx: AuthCtx | undef
     status = "error";
     const nome = (e as Error)?.name;
     if (nome === "ZodError") mensagemErro = "Parâmetros inválidos.";
+    else if (e instanceof AvisoError) mensagemErro = e.message;
     console.error("[mcp] erro na ferramenta", tool.name, (e as Error)?.message);
   }
 
@@ -82,11 +87,8 @@ export async function runTool(tool: ToolDef, args: unknown, ctx: AuthCtx | undef
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function registerTools(server: any, deps: Deps = defaultDeps) {
-  if (WRITE_TOOLS_PLANEJADAS.some((t) => (t as { enabled: boolean }).enabled)) {
-    throw new Error("Ferramentas de escrita não podem ser habilitadas sem a revisão de segurança da fase 2.");
-  }
   for (const tool of READ_TOOLS) {
-    if (tool.kind !== "read") throw new Error(`Ferramenta ${tool.name} não é de leitura (fase 1 é só leitura).`);
+    if (tool.kind !== "read") throw new Error(`Ferramenta ${tool.name} está na lista de leitura mas não é de leitura.`);
     server.registerTool(
       tool.name,
       {
@@ -94,6 +96,20 @@ export function registerTools(server: any, deps: Deps = defaultDeps) {
         description: tool.description,
         inputSchema: tool.inputSchema,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      },
+      (args: unknown, ctx: AuthCtx) => runTool(tool, args, ctx, deps)
+    );
+  }
+  for (const tool of WRITE_TOOLS) {
+    if (tool.kind !== "write") throw new Error(`Ferramenta ${tool.name} está na lista de escrita mas não é de escrita.`);
+    server.registerTool(
+      tool.name,
+      {
+        title: tool.title,
+        description: tool.description,
+        inputSchema: tool.inputSchema,
+        // Baixa não apaga nada e pode ser desfeita (reabrir); a confirmação em duas etapas é obrigatória.
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       },
       (args: unknown, ctx: AuthCtx) => runTool(tool, args, ctx, deps)
     );

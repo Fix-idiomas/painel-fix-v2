@@ -6,7 +6,7 @@ escola. É um padrão aberto: nada aqui é exclusivo de uma plataforma.
 
 - **URL:** `https://fixdash.com.br/api/mcp`
 - **Transporte:** Streamable HTTP (sem estado)
-- **Fase atual:** 1 — **somente leitura**
+- **Fase atual:** leitura + primeira escrita (baixa de mensalidades, em duas etapas)
 - **Login:** OAuth 2.1 com PKCE, usando o servidor OAuth do Supabase Auth do projeto
 
 ## Ferramentas (fase 1)
@@ -18,7 +18,20 @@ escola. É um padrão aberto: nada aqui é exclusivo de uma plataforma.
 | `mensalidades_do_mes` | `mes`, `ano` | mensalidades por aluno: pagador, valor, vencimento, status, data do pagamento, totais | mês de competência (igual à tela Mensalidades) |
 | `alunos_ativos` | — | nome, mensalidade, dia de vencimento, pagador | status `ativo` |
 
-Todas são marcadas `readOnlyHint: true`. Nenhuma devolve CPF, e-mail, endereço, data de
+### Escrita (duas etapas)
+
+| Ferramenta | Parâmetros | O que faz |
+|---|---|---|
+| `preparar_baixa_mensalidades` | `ids` (1–50, de `mensalidades_do_mes`/`contas_do_dia`), `pago_em` (opcional; padrão hoje SP; não futura, até 1 ano atrás) | **não altera nada**: devolve resumo (aluno, valor, total, data) + `codigo_confirmacao` (uso único, 10 min, preso ao usuário e ao resumo). Só pendentes entram |
+| `confirmar_baixa_mensalidades` | `codigo_confirmacao` | dá baixa no que foi resumido; o que deixou de estar pendente é ignorado; cada baixa vai para `mcp_audit_log` (antes/depois, cliente) |
+
+Regras no banco (`db/migrations/20261217_mcp_baixa_mensalidades.sql`): funções `SECURITY
+INVOKER` + checagem explícita de `is_admin_or_finance_write` e `tenant_can_write()`;
+`mcp_audit_log` só aceita inserção (sem update/delete); o hook aceita `POST` só nas funções
+da lista `c_escrita`. Mensagens `P0001` começando com `MCP: ` chegam ao usuário; outros
+erros do banco continuam genéricos. Desfazer uma baixa: reabrir na tela Mensalidades.
+
+As de leitura são marcadas `readOnlyHint: true`; as de escrita, `readOnlyHint: false`. Nenhuma devolve CPF, e-mail, endereço, data de
 nascimento ou foto. Gastos não têm "favorecido" cadastrado: descrição + categoria
 identificam a conta. Quando os gastos recorrentes do mês ainda não foram gerados
 (Financeiro → Gastos → Gerar), as ferramentas avisam no campo `avisos`.
@@ -125,13 +138,13 @@ Usa também `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY`, que j�
 Use a mesma URL com OAuth. Cada cliente precisa de um *client ID* próprio cadastrado
 no Supabase com o endereço de retorno dele.
 
-## Fase 2 (não liberada)
+## Escrita — como acrescentar novas ferramentas
 
-Ferramentas de escrita (`marcar_como_pago`, `lancar_mensalidade`) estão só declaradas
-em `WRITE_TOOLS_PLANEJADAS` (registry.ts) e o servidor **recusa subir** se alguma for
-habilitada. Antes de liberar: nova revisão de segurança, confirmação explícita do dono
-antes de gravar (resumo + código de confirmação de uso único) e registro do id alterado
-no `mcp_call_log`.
+Primeira liberada: baixa de mensalidades (2026-12). Para cada nova escrita: função SQL
+`SECURITY INVOKER` com checagem explícita de permissão e de `tenant_can_write()`,
+fluxo preparar → confirmar com `mcp_confirmacoes`, linha em `mcp_audit_log` por registro
+alterado, nome na lista `c_escrita` do hook, simulação no banco (transação desfeita) e
+teste com token real antes de liberar.
 
 Objetivo de longo prazo: o MCP poder gravar, alterar, apagar e chamar funções de escrita
 em todo o app **conforme as permissões do usuário**. Caminho: as regras de negócio viram
