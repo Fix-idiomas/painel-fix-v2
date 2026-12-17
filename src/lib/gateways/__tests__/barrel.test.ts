@@ -123,7 +123,7 @@ describe("barrel re-export (supabaseGateway)", () => {
     expect(typeof supabaseGateway.getMonthlyFinanceKpis).toBe("function");
     expect(typeof supabaseGateway.reportReceivablesAging).toBe("function");
     expect(typeof supabaseGateway.getCombinedRevenueKpis).toBe("function");
-    expect(typeof supabaseGateway.getMonthlyFinancialSummary).toBe("function");
+    expect(typeof supabaseGateway.getMonthlySummary).toBe("function");
   });
 
   // Settings

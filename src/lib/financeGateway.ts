@@ -26,14 +26,12 @@ async function bulkReopenPayments(ids: string[]) {
 }
 
 // ---------- KPIs / Sumário ----------
-async function getMonthlySummary({ ym, cost_center = null }: { ym: string; cost_center?: string | null }) {
-  return supabaseGateway.getMonthlyFinancialSummary({ ym, cost_center });
+// Resumo oficial do mês (RPC fin_resumo_mes — mesma regra do MCP).
+async function getMonthlySummary({ ym }: { ym: string }) {
+  return supabaseGateway.getMonthlySummary({ ym });
 }
 async function reportReceivablesAging({ ym }: { ym: string }) {
   return supabaseGateway.reportReceivablesAging({ ym });
-}
-async function getMonthlyFinancialSummary(args: { ym: string; cost_center?: string | null }) {
-  return supabaseGateway.getMonthlyFinancialSummary(args);
 }
 async function getMonthlyFinanceKpis(args: { ym: string; cost_center?: string | null }) {
   return supabaseGateway.getMonthlyFinanceKpis(args);
@@ -342,7 +340,6 @@ export const financeGateway = {
 
   // KPIs / Sumário
   getMonthlySummary,
-  getMonthlyFinancialSummary,
   getMonthlyFinanceKpis,
   getCombinedRevenueKpis,
 

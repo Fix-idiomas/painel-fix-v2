@@ -269,13 +269,41 @@ export interface CombinedRevenueKpis {
   overdue: number;
 }
 
-export interface FinancialSummary {
-  receita: number;
-  despesas: number;
-  professores: number;
-  saldo: number;
-  saldo_operacional: number;
-  despesas_pj: number;
-  despesas_pf: number;
-  by_cost_center: CostCenterKpis[];
+/** Agregado de um grupo de lançamentos (por vencimento). */
+export interface Agregado {
+  quantidade: number;
+  previsto: number;
+  realizado: number;
+  pendente: number;
+  atrasado: number;
+}
+
+/** Retorno da RPC fin_resumo_mes (regra oficial do resumo do mês, no banco). */
+export interface MonthlySummary {
+  mes: number;
+  ano: number;
+  hoje: string;
+  criterio: string;
+  entradas: { mensalidades: Agregado; outras_receitas: Agregado; total: Agregado };
+  saidas: { gastos: Agregado };
+  repasse_professores: {
+    tipo: string;
+    periodo: { de: string; ate: string };
+    estimado: number;
+    professores: Array<{ professor: string; aulas: number; horas: number; valor: number }>;
+  };
+  saldo: { realizado: number; previsto: number };
+  caixa: {
+    entrou: number;
+    entrou_mensalidades: number;
+    entrou_outras_receitas: number;
+    saiu: number;
+    saldo: number;
+  };
+  pendentes: null | {
+    a_pagar: Array<{ descricao: string; categoria: string | null; vencimento: string; valor: number; status: string }>;
+    a_receber_mensalidades: Array<{ aluno: string; vencimento: string; valor: number; status: string }>;
+    a_receber_outras: Array<{ descricao: string; vencimento: string; valor: number; status: string }>;
+  };
+  avisos: string[];
 }

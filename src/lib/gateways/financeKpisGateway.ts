@@ -3,8 +3,7 @@ import { supabase } from "../supabaseClient";
 import { mapErr, monthStartOf, nextMonthStartOf, tzToday } from "./helpers";
 import { paymentGateway } from "./paymentGateway";
 import { otherRevenueGateway } from "./otherRevenueGateway";
-import { teacherGateway } from "./teacherGateway";
-import type { MonthlyFinanceKpis, CombinedRevenueKpis, FinancialSummary } from "@/types";
+import type { MonthlyFinanceKpis, CombinedRevenueKpis, MonthlySummary } from "@/types";
 
 export const financeKpisGateway = {
   async getMonthlyFinanceKpis({ ym, cost_center = null }: { ym: string; tenant_id?: string; cost_center?: string | null }): Promise<MonthlyFinanceKpis> {
@@ -178,45 +177,20 @@ export const financeKpisGateway = {
     return { total, received, upcoming, overdue };
   },
 
-  async getMonthlyFinancialSummary({ ym }: { ym?: string; cost_center?: string | null } = {}): Promise<FinancialSummary> {
-    const base = await this.getMonthlyFinanceKpis({ ym, cost_center: null });
-    const receita   = Number(base?.revenue?.total_billed || 0);
-    const pagosRec  = Number(base?.revenue?.paid || 0);
-    const despTotal = Number(base?.expense?.total || 0);
-    const despPagas = Number(base?.expense?.paid || 0);
-    const by_cost_center = Array.isArray(base?.by_cost_center) ? base.by_cost_center : [];
-
-    const teachers = await teacherGateway.listTeachers();
-    const payouts = await Promise.all(
-      (teachers || []).map((t) => teacherGateway.sumTeacherPayoutByMonth(t.id, ym))
+  /**
+   * Resumo oficial do mês (RPC `fin_resumo_mes`, regra no banco — a mesma que o
+   * MCP usa): vencimento em mês fechado, caixa do mês, outras receitas nas
+   * entradas e repasse estimado a professores à parte. Chamada via GET (leitura).
+   */
+  async getMonthlySummary({ ym }: { ym: string }): Promise<MonthlySummary> {
+    const mStart = monthStartOf(ym);
+    const [ano, mes] = mStart.slice(0, 7).split("-").map(Number);
+    const { data, error } = await supabase.rpc(
+      "fin_resumo_mes",
+      { p_ano: ano, p_mes: mes, p_pendentes: false },
+      { get: true }
     );
-    const professores = payouts.reduce((acc, p) => acc + Number(p?.amount || 0), 0);
-
-    const despesas = despTotal + professores;
-
-    const toKey = (s) => String(s || "").trim().toLowerCase();
-    const totalPJ = by_cost_center
-      .filter((cc) => toKey(cc.cost_center) === "pj")
-      .reduce((a, cc) => a + Number(cc.total || 0), 0);
-    const totalPF = by_cost_center
-      .filter((cc) => toKey(cc.cost_center) === "pf")
-      .reduce((a, cc) => a + Number(cc.total || 0), 0);
-
-    const despesas_pj = totalPJ + professores;
-    const despesas_pf = totalPF;
-
-    const saldo = pagosRec - despPagas;
-    const saldo_operacional = receita - despesas;
-
-    return {
-      receita,
-      despesas,
-      professores,
-      saldo,
-      saldo_operacional,
-      despesas_pj,
-      despesas_pf,
-      by_cost_center,
-    };
+    if (error) mapErr("getMonthlySummary", error);
+    return data as MonthlySummary;
   },
 };

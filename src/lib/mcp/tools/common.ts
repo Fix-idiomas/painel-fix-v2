@@ -5,8 +5,13 @@
 // Nenhuma ferramenta usa a service role.
 import { check } from "../format";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type Db = { from: (_table: string) => any };
+export type Db = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  from: (_table: string) => any;
+  // RPCs de leitura (sempre com { get: true }: transação somente leitura).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  rpc: (_fn: string, _args?: Record<string, unknown>, _opts?: { get?: boolean }) => any;
+};
 
 export const LIMITE_ITENS = 300;
 

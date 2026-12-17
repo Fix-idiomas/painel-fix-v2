@@ -4,8 +4,11 @@ import { todaySP } from "@/lib/tz";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { financeGateway } from "@/lib/financeGateway";
-import { readCombinedRevenue } from "@/lib/revenueKpis";
 import {
+  ArrowDownCircle,
+  ArrowUpCircle,
+  GraduationCap,
+  PiggyBank,
   DollarSign,
   TrendingUp,
   TrendingDown,
@@ -72,14 +75,41 @@ function fmtBRDate(iso) {
   return String(iso).slice(0, 10).split("-").reverse().join("/");
 }
 
+// ─── Card de KPI ─────────────────────────────────────────────────
+function KpiCard({ label, value, sub, tone, icon: Icon, loading }) {
+  return (
+    <div className="p-card p-card-hover flex flex-col gap-3 p-4 md:p-5">
+      <div
+        className={[
+          "grid h-9 w-9 place-items-center rounded-lg",
+          tone === "primary"
+            ? "bg-[var(--p-primary-50)] text-[var(--p-primary)]"
+            : tone === "success"
+            ? "bg-[var(--p-success-50)] text-[var(--p-success)]"
+            : tone === "danger"
+            ? "bg-[var(--p-danger-50)] text-[var(--p-danger)]"
+            : "bg-[var(--p-surface-2)] text-[var(--p-accent)]",
+        ].join(" ")}
+      >
+        <Icon className="h-4 w-4" />
+      </div>
+      <div>
+        <div className="text-xs text-[var(--p-text-muted)]">{label}</div>
+        <div className="p-kpi-value mt-1 text-2xl md:text-[26px]">
+          {loading ? "…" : value}
+        </div>
+        <div className="mt-0.5 text-xs text-[var(--p-text-faint)]">{sub}</div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Página ──────────────────────────────────────────────────────
 export default function FinanceiroPage() {
   const [ym] = useState(currentYm());
-  const [kpis, setKpis] = useState({ received: 0, upcoming: 0, overdue: 0 });
-  const [prevKpis, setPrevKpis] = useState({ received: 0 });
-  const [expenseKpis, setExpenseKpis] = useState({
-    total: 0, paid: 0, pending: 0, overdue: 0,
-  });
+  // Resumo oficial do mês (RPC fin_resumo_mes — mesma regra do MCP).
+  const [resumo, setResumo] = useState(null);
+  const [prevResumo, setPrevResumo] = useState(null);
   const [payments, setPayments] = useState([]);
   const [expenses, setExpenses] = useState([]);
   const [revenues, setRevenues] = useState([]);
@@ -93,21 +123,18 @@ export default function FinanceiroPage() {
     try {
       setError(null);
       const prev = previousYm(ym);
-      const [curr, prevK, pay, exp, rev, cats] = await Promise.all([
-        financeGateway.getCombinedRevenueKpis({ ym }),
-        financeGateway.getCombinedRevenueKpis({ ym: prev }),
+      const [curr, prevR, pay, exp, rev, cats] = await Promise.all([
+        financeGateway.getMonthlySummary({ ym }),
+        financeGateway.getMonthlySummary({ ym: prev }),
         financeGateway.listPayments({ ym }),
         financeGateway.listExpenseEntries({ ym }),
         financeGateway.listOtherRevenues({ ym }),
         financeGateway.listExpenseCategories(),
       ]);
-      setKpis(curr || { received: 0, upcoming: 0, overdue: 0 });
-      setPrevKpis(prevK || { received: 0 });
+      setResumo(curr || null);
+      setPrevResumo(prevR || null);
       setPayments(Array.isArray(pay?.rows) ? pay.rows : []);
       setExpenses(Array.isArray(exp?.rows) ? exp.rows : []);
-      setExpenseKpis(
-        exp?.kpis || { total: 0, paid: 0, pending: 0, overdue: 0 }
-      );
       setRevenues(
         Array.isArray(rev) ? rev : Array.isArray(rev?.rows) ? rev.rows : []
       );
@@ -129,11 +156,17 @@ export default function FinanceiroPage() {
     };
   }, [ym]);
 
-  // KPIs derivados via helper único (fonte usa chaves em inglês).
-  const { recebido, aReceber, atrasado, gross } = readCombinedRevenue(kpis);
-  const net = recebido - Number(expenseKpis?.paid || 0);
-  const prevRecebido = readCombinedRevenue(prevKpis).recebido;
-  const delta = percentDelta(recebido, prevRecebido);
+  // KPIs do resumo oficial (entradas = mensalidades + outras receitas, por vencimento).
+  const totalEntradas = resumo?.entradas?.total;
+  const gross = Number(totalEntradas?.previsto || 0);
+  const recebido = Number(totalEntradas?.realizado || 0);
+  const atrasado = Number(totalEntradas?.atrasado || 0);
+  const net = Number(resumo?.saldo?.realizado || 0);
+  const prevGross = Number(prevResumo?.entradas?.total?.previsto || 0);
+  const delta = percentDelta(gross, prevGross);
+  const caixa = resumo?.caixa;
+  const repasse = resumo?.repasse_professores;
+  const saldoPrevisto = Number(resumo?.saldo?.previsto || 0);
 
   const paidPayments = payments.filter((p) => p.status === "paid");
   const overdueCount = payments.filter((p) => {
@@ -144,9 +177,7 @@ export default function FinanceiroPage() {
       String(p.due_date).slice(0, 10) < today
     );
   }).length;
-  const paidPct = payments.length
-    ? Math.round((paidPayments.length / payments.length) * 100)
-    : 0;
+  const paidPct = gross > 0 ? Math.round((recebido / gross) * 100) : 0;
 
   const sections = [
     {
@@ -265,8 +296,12 @@ export default function FinanceiroPage() {
         </div>
       )}
 
-      {/* KPIs principais */}
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+      {/* Contas do mês (por vencimento) */}
+      <section>
+        <h2 className="mb-3 text-sm font-semibold text-[var(--p-text-muted)]">
+          Contas do mês (por vencimento)
+        </h2>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
         {[
           {
             label: "Receita bruta",
@@ -281,7 +316,7 @@ export default function FinanceiroPage() {
             icon: DollarSign,
           },
           {
-            label: "Recebido",
+            label: "Recebido das contas do mês",
             value: money(recebido),
             sub:
               gross > 0
@@ -306,36 +341,53 @@ export default function FinanceiroPage() {
             tone: "accent",
             icon: TrendingUp,
           },
-        ].map(({ label, value, sub, tone, icon: Icon }) => (
-          <div
-            key={label}
-            className="p-card p-card-hover flex flex-col gap-3 p-4 md:p-5"
-          >
-            <div
-              className={[
-                "grid h-9 w-9 place-items-center rounded-lg",
-                tone === "primary"
-                  ? "bg-[var(--p-primary-50)] text-[var(--p-primary)]"
-                  : tone === "success"
-                  ? "bg-[var(--p-success-50)] text-[var(--p-success)]"
-                  : tone === "danger"
-                  ? "bg-[var(--p-danger-50)] text-[var(--p-danger)]"
-                  : "bg-[var(--p-surface-2)] text-[var(--p-accent)]",
-              ].join(" ")}
-            >
-              <Icon className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="text-xs text-[var(--p-text-muted)]">{label}</div>
-              <div className="p-kpi-value mt-1 text-2xl md:text-[26px]">
-                {loading ? "…" : value}
-              </div>
-              <div className="mt-0.5 text-xs text-[var(--p-text-faint)]">
-                {sub}
-              </div>
-            </div>
-          </div>
+        ].map((k) => (
+          <KpiCard key={k.label} {...k} loading={loading} />
         ))}
+        </div>
+      </section>
+
+      {/* Caixa e previsão */}
+      <section>
+        <h2 className="mb-3 text-sm font-semibold text-[var(--p-text-muted)]">
+          Caixa (pelo dia do pagamento) e previsão
+        </h2>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+          {[
+            {
+              label: "Entrou no mês",
+              value: money(caixa?.entrou),
+              sub: "pagamentos recebidos no mês",
+              tone: "success",
+              icon: ArrowDownCircle,
+            },
+            {
+              label: "Saiu no mês",
+              value: money(caixa?.saiu),
+              sub: "gastos pagos no mês",
+              tone: "danger",
+              icon: ArrowUpCircle,
+            },
+            {
+              label: "Repasse professores",
+              value: money(repasse?.estimado),
+              sub: repasse?.periodo
+                ? `estimado · ${fmtBRDate(repasse.periodo.de)} a ${fmtBRDate(repasse.periodo.ate)}`
+                : "estimado",
+              tone: "primary",
+              icon: GraduationCap,
+            },
+            {
+              label: "Saldo previsto",
+              value: money(saldoPrevisto),
+              sub: "quando tudo do mês for pago",
+              tone: "accent",
+              icon: PiggyBank,
+            },
+          ].map((k) => (
+            <KpiCard key={k.label} {...k} loading={loading} />
+          ))}
+        </div>
       </section>
 
       {/* Áreas + Atividade recente */}
