@@ -18,6 +18,12 @@ async function cancelPayment(id: string, note?: string | null) {
 async function reopenPayment(id: string) {
   return supabaseGateway.reopenPayment(id);
 }
+async function getMcpBaixa(codigo: string) {
+  return supabaseGateway.getMcpBaixa(codigo);
+}
+async function confirmMcpBaixa(codigo: string) {
+  return supabaseGateway.confirmMcpBaixa(codigo);
+}
 async function bulkMarkPaid(ids: string[]) {
   return supabaseGateway.bulkMarkPaid(ids);
 }
@@ -335,6 +341,8 @@ export const financeGateway = {
   reopenPayment,
   bulkMarkPaid,
   bulkReopenPayments,
+  getMcpBaixa,
+  confirmMcpBaixa,
   previewGenerateMonth,
   generateMonth,
 
