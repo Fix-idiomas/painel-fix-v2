@@ -1,5 +1,6 @@
 // contas_do_dia(data): contas a pagar (gastos) e a receber (mensalidades e
 // outras receitas) com vencimento na data. Canceladas ficam de fora.
+// Dados via RPC mcp_contas_do_dia (lista fechada do MCP).
 import { check, dataPagamento, money, statusPt, agregar } from "../format";
 import { contasDoDiaInput, resolveMonth, type ContasDoDiaArgs } from "../schemas";
 import { avisoGastosNaoGerados, type Db } from "./common";
@@ -7,34 +8,26 @@ import { avisoGastosNaoGerados, type Db } from "./common";
 type ExpenseRow = { title_snapshot: string | null; category: string | null; cost_center: string | null; amount: number; status: string; due_date: string; paid_at: string | null };
 type PaymentRow = { student_name_snapshot: string | null; payer_name_snapshot: string | null; amount: number; status: string; due_date: string; paid_at: string | null };
 type RevenueRow = { title: string | null; category: string | null; amount: number; status: string; due_date: string; paid_at: string | null };
+type ContasRpc = {
+  gastos: ExpenseRow[];
+  mensalidades: PaymentRow[];
+  outras_receitas: RevenueRow[];
+  gastos_no_mes: number;
+  modelos_ativos: number;
+};
 
 export async function contasDoDia(db: Db, rawArgs: ContasDoDiaArgs, today: string) {
   const args = contasDoDiaInput.parse(rawArgs ?? {});
   const data = args.data ?? today;
 
-  const [expRes, payRes, revRes] = await Promise.all([
-    db.from("expense_entries")
-      .select("title_snapshot, category, cost_center, amount, status, due_date, paid_at")
-      .eq("due_date", data)
-      .neq("status", "canceled")
-      .order("title_snapshot", { ascending: true }),
-    db.from("payments")
-      .select("student_name_snapshot, payer_name_snapshot, amount, status, due_date, paid_at")
-      .eq("due_date", data)
-      .neq("status", "canceled")
-      .order("student_name_snapshot", { ascending: true }),
-    db.from("other_revenues")
-      .select("title, category, amount, status, due_date, paid_at")
-      .eq("due_date", data)
-      .neq("status", "canceled")
-      .order("title", { ascending: true }),
-  ]);
-  const gastos = check<ExpenseRow[]>(expRes, "contas a pagar");
-  const mensalidades = check<PaymentRow[]>(payRes, "mensalidades");
-  const receitas = check<RevenueRow[]>(revRes, "outras receitas");
+  const res = await db.rpc("mcp_contas_do_dia", { p_data: data }, { get: true });
+  const d = check<ContasRpc>(res, "contas do dia");
+  const gastos = d?.gastos ?? [];
+  const mensalidades = d?.mensalidades ?? [];
+  const receitas = d?.outras_receitas ?? [];
 
-  const { inicio, rotulo } = resolveMonth({ ano: Number(data.slice(0, 4)), mes: Number(data.slice(5, 7)) }, today);
-  const avisos = [await avisoGastosNaoGerados(db, inicio, rotulo)].filter(Boolean);
+  const { rotulo } = resolveMonth({ ano: Number(data.slice(0, 4)), mes: Number(data.slice(5, 7)) }, today);
+  const avisos = [avisoGastosNaoGerados(Number(d?.gastos_no_mes ?? 0), Number(d?.modelos_ativos ?? 0), rotulo)].filter(Boolean);
 
   const aPagar = agregar(gastos, today);
   const aReceber = agregar([...mensalidades, ...receitas], today);

@@ -1,5 +1,6 @@
 // mensalidades_do_mes(mes, ano): mensalidades por aluno, pelo MÊS DE COMPETÊNCIA
 // (mesmo critério da tela Mensalidades). Canceladas ficam de fora.
+// Dados via RPC mcp_mensalidades_do_mes (lista fechada do MCP).
 import { check, dataPagamento, money, statusPt, agregar } from "../format";
 import { mensalidadesDoMesInput, resolveMonth, type MesAnoArgs } from "../schemas";
 import type { Db } from "./common";
@@ -15,15 +16,10 @@ type PaymentRow = {
 
 export async function mensalidadesDoMes(db: Db, rawArgs: MesAnoArgs, today: string) {
   const args = mensalidadesDoMesInput.parse(rawArgs ?? {});
-  const { inicio, mes, ano } = resolveMonth(args, today);
+  const { mes, ano } = resolveMonth(args, today);
 
-  const res = await db
-    .from("payments")
-    .select("student_name_snapshot, payer_name_snapshot, amount, status, due_date, paid_at")
-    .eq("competence_month", inicio)
-    .neq("status", "canceled")
-    .order("student_name_snapshot", { ascending: true });
-  const rows = check<PaymentRow[]>(res, "mensalidades");
+  const res = await db.rpc("mcp_mensalidades_do_mes", { p_ano: ano, p_mes: mes }, { get: true });
+  const rows = check<PaymentRow[]>(res, "mensalidades") ?? [];
 
   const itens = rows.map((p) => ({
     aluno: p.student_name_snapshot ?? "(sem nome)",
