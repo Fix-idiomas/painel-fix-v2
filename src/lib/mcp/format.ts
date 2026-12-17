@@ -79,3 +79,16 @@ export function check<T>(res: { data: T | null; error: unknown }, oQue: string):
   }
   return (res.data ?? ([] as unknown)) as T;
 }
+
+// Mensagem destinada ao usuário, vinda das funções de escrita do banco
+// (errcode P0001 com texto "MCP: ..."). Só essas passam adiante; qualquer outro
+// erro do banco continua virando mensagem genérica.
+export class AvisoError extends Error {}
+
+export function checkEscrita<T>(res: { data: T | null; error: unknown }, oQue: string): T {
+  const err = res.error as { code?: string; message?: string } | null;
+  if (err && err.code === "P0001" && typeof err.message === "string" && err.message.startsWith("MCP: ")) {
+    throw new AvisoError(err.message.slice(5));
+  }
+  return check(res, oQue);
+}

@@ -4,6 +4,8 @@ import { contasDoDia } from "../tools/contasDoDia";
 import { resumoDoMes } from "../tools/resumoDoMes";
 import { mensalidadesDoMes } from "../tools/mensalidadesDoMes";
 import { alunosAtivos } from "../tools/alunosAtivos";
+import { prepararBaixaMensalidades, confirmarBaixaMensalidades } from "../tools/baixaMensalidades";
+import { AvisoError } from "../format";
 import { contasDoDiaInput, resumoDoMesInput, alunosAtivosInput, resolveMonth } from "../schemas";
 
 let db: SupabaseMock;
@@ -64,7 +66,7 @@ describe("contas_do_dia", () => {
     expect(r.a_pagar.itens[0]).toEqual({ descricao: "Aluguel", categoria: "Imóvel", centro_de_custo: "PJ", valor: 3000, status: "pago", pago_em: "2026-12-11" });
     expect(r.a_pagar.itens[1].status).toBe("pendente");
     expect(r.a_receber).toMatchObject({ quantidade: 1, total: 500, total_recebido: 0, total_pendente: 500 });
-    expect(r.a_receber.mensalidades[0]).toEqual({ aluno: "Ana", pagador: "Mãe da Ana", valor: 500, status: "pendente", pago_em: null });
+    expect(r.a_receber.mensalidades[0]).toEqual({ id: null, aluno: "Ana", pagador: "Mãe da Ana", valor: 500, status: "pendente", pago_em: null });
     expect(r.avisos).toEqual([]);
   });
 
@@ -118,7 +120,7 @@ describe("mensalidades_do_mes", () => {
   it("usa a RPC mcp_mensalidades_do_mes e conta pagas, pendentes e atrasadas", async () => {
     db._rpcResults.mcp_mensalidades_do_mes = {
       data: [
-        { student_name_snapshot: "Ana", payer_name_snapshot: "P1", amount: 500, status: "paid", due_date: "2026-12-10", paid_at: "2026-12-09T23:30:00Z" },
+        { id: "11111111-1111-4111-8111-111111111111", student_name_snapshot: "Ana", payer_name_snapshot: "P1", amount: 500, status: "paid", due_date: "2026-12-10", paid_at: "2026-12-09T23:30:00Z" },
         { student_name_snapshot: "Bia", payer_name_snapshot: "P2", amount: 400, status: "pending", due_date: "2026-12-08", paid_at: null },
         { student_name_snapshot: "Caio", payer_name_snapshot: null, amount: 300, status: "pending", due_date: "2026-12-15", paid_at: null },
       ],
@@ -129,7 +131,7 @@ describe("mensalidades_do_mes", () => {
     expect(db.from).not.toHaveBeenCalled();
     expect(r.totais).toEqual({ quantidade: 3, previsto: 1200, pago: 500, pendente: 700, atrasado: 400, qtd_pagas: 1, qtd_pendentes: 1, qtd_atrasadas: 1 });
     // 23:30 UTC de 09/12 = 20:30 em SP → pago_em 2026-12-09
-    expect(r.mensalidades[0]).toEqual({ aluno: "Ana", pagador: "P1", valor: 500, vencimento: "2026-12-10", status: "pago", pago_em: "2026-12-09" });
+    expect(r.mensalidades[0]).toEqual({ id: "11111111-1111-4111-8111-111111111111", aluno: "Ana", pagador: "P1", valor: 500, vencimento: "2026-12-10", status: "pago", pago_em: "2026-12-09" });
   });
 });
 
@@ -154,5 +156,63 @@ describe("alunos_ativos", () => {
         { nome: "Bia", mensalidade: null, dia_vencimento: null, pagador: null },
       ],
     });
+  });
+});
+
+describe("baixa de mensalidades (escrita em duas etapas)", () => {
+  const ID1 = "11111111-1111-4111-8111-111111111111";
+  const ID2 = "22222222-2222-4222-8222-222222222222";
+  const COD = "33333333-3333-4333-8333-333333333333";
+
+  it("preparar chama a RPC via POST (sem get) e pede confirmação ao usuário", async () => {
+    db._rpcResults.mcp_baixa_mensalidades_preparar = {
+      data: {
+        codigo_confirmacao: COD, expira_em: "2026-12-17T22:30:00Z", pago_em: "2026-12-16", quantidade: 2, total: 900,
+        mensalidades: [{ id: ID1, aluno: "Ana", valor: 500 }, { id: ID2, aluno: "João", valor: 400 }],
+        ignoradas: [], nao_encontradas: 0,
+      },
+      error: null,
+    };
+    const r = await prepararBaixaMensalidades(db, { ids: [ID1, ID2], pago_em: "2026-12-16" });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_baixa_mensalidades_preparar", { p_ids: [ID1, ID2], p_pago_em: "2026-12-16" });
+    expect(r).toMatchObject({ codigo_confirmacao: COD, quantidade: 2, total: 900, pago_em: "2026-12-16" });
+    expect(r.proximo_passo).toMatch(/NADA FOI ALTERADO/);
+  });
+
+  it("preparar sem data manda null (o banco usa hoje em SP)", async () => {
+    db._rpcResults.mcp_baixa_mensalidades_preparar = { data: { quantidade: 0, total: 0, mensalidades: [], ignoradas: [], nao_encontradas: 1 }, error: null };
+    const r = await prepararBaixaMensalidades(db, { ids: [ID1] });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_baixa_mensalidades_preparar", { p_ids: [ID1], p_pago_em: null });
+    expect(r.codigo_confirmacao).toBeNull();
+    expect(r.proximo_passo).toMatch(/nada a confirmar/);
+  });
+
+  it("recusa parâmetros inválidos antes de chamar o banco", async () => {
+    await expect(prepararBaixaMensalidades(db, { ids: [] })).rejects.toThrow();
+    await expect(prepararBaixaMensalidades(db, { ids: ["nao-e-uuid"] })).rejects.toThrow();
+    await expect(prepararBaixaMensalidades(db, { ids: Array(51).fill(ID1) })).rejects.toThrow();
+    await expect(prepararBaixaMensalidades(db, { ids: [ID1], tenant_id: "x" } as never)).rejects.toThrow();
+    await expect(confirmarBaixaMensalidades(db, { codigo_confirmacao: "123" })).rejects.toThrow();
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it("confirmar chama a RPC com o código e devolve o que foi baixado", async () => {
+    db._rpcResults.mcp_baixa_mensalidades_confirmar = {
+      data: { baixadas: 1, total: 500, pago_em: "2026-12-16", mensalidades: [{ id: ID1, aluno: "Ana", valor: 500 }], ignoradas: [] },
+      error: null,
+    };
+    const r = await confirmarBaixaMensalidades(db, { codigo_confirmacao: COD });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_baixa_mensalidades_confirmar", { p_codigo: COD });
+    expect(r).toMatchObject({ baixadas: 1, total: 500 });
+  });
+
+  it("mensagens \"MCP: ...\" do banco chegam ao usuário; outros erros ficam genéricos", async () => {
+    db._rpcResults.mcp_baixa_mensalidades_confirmar = { data: null, error: { code: "P0001", message: "MCP: o código de confirmação expirou; prepare a baixa de novo." } };
+    const p = confirmarBaixaMensalidades(db, { codigo_confirmacao: COD });
+    await expect(p).rejects.toBeInstanceOf(AvisoError);
+    await expect(confirmarBaixaMensalidades(db, { codigo_confirmacao: COD })).rejects.toThrow("o código de confirmação expirou; prepare a baixa de novo.");
+
+    db._rpcResults.mcp_baixa_mensalidades_confirmar = { data: null, error: { code: "42501", message: "permission denied for table payments" } };
+    await expect(confirmarBaixaMensalidades(db, { codigo_confirmacao: COD })).rejects.toThrow("Falha ao consultar baixa de mensalidades.");
   });
 });

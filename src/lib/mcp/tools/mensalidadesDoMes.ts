@@ -6,6 +6,7 @@ import { mensalidadesDoMesInput, resolveMonth, type MesAnoArgs } from "../schema
 import type { Db } from "./common";
 
 type PaymentRow = {
+  id?: string;
   student_name_snapshot: string | null;
   payer_name_snapshot: string | null;
   amount: number;
@@ -22,6 +23,7 @@ export async function mensalidadesDoMes(db: Db, rawArgs: MesAnoArgs, today: stri
   const rows = check<PaymentRow[]>(res, "mensalidades") ?? [];
 
   const itens = rows.map((p) => ({
+    id: p.id ?? null,
     aluno: p.student_name_snapshot ?? "(sem nome)",
     pagador: p.payer_name_snapshot ?? null,
     valor: money(p.amount),

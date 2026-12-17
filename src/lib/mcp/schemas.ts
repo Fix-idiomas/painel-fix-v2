@@ -52,3 +52,25 @@ export function resolveMonth(args: MesAnoArgs, today: string) {
   const prox = mes === 12 ? `${ano + 1}-01-01` : `${ano}-${pad(mes + 1)}-01`;
   return { ano, mes, inicio, proximo: prox, rotulo: `${pad(mes)}/${ano}` };
 }
+
+// ---- Escrita: dar baixa em mensalidades (duas etapas) ----
+
+export const prepararBaixaMensalidadesInput = z.strictObject({
+  ids: z
+    .array(z.uuid())
+    .min(1)
+    .max(50)
+    .describe("Ids das mensalidades (campo 'id' de mensalidades_do_mes ou contas_do_dia). Máximo 50."),
+  pago_em: dataSchema
+    .optional()
+    .describe("Data do pagamento (AAAA-MM-DD). Se omitida, usa hoje (fuso de São Paulo). Não pode ser futura."),
+});
+
+export const confirmarBaixaMensalidadesInput = z.strictObject({
+  codigo_confirmacao: z
+    .uuid()
+    .describe("O 'codigo_confirmacao' devolvido por preparar_baixa_mensalidades."),
+});
+
+export type PrepararBaixaArgs = z.infer<typeof prepararBaixaMensalidadesInput>;
+export type ConfirmarBaixaArgs = z.infer<typeof confirmarBaixaMensalidadesInput>;

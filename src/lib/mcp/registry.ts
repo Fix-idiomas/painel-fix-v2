@@ -1,20 +1,25 @@
 // Catálogo das ferramentas MCP.
 //
-// FASE 1 — somente leitura: as 4 ferramentas abaixo (kind: "read").
-// FASE 2 — escrita (NÃO liberada): ficam só DECLARADAS em WRITE_TOOLS_PLANEJADAS,
-// sem implementação e sem registro no servidor. Antes de liberar qualquer uma:
-//   - nova revisão de segurança (docs/MCP.md → "Pendências de segurança");
-//   - confirmação explícita do dono antes de gravar (ex.: a ferramenta devolve
-//     um resumo + um código de confirmação de uso único e curta validade; só
-//     uma segunda chamada com esse código grava);
-//   - annotations corretas (readOnlyHint: false, destructiveHint conforme o caso);
-//   - registro no mcp_call_log com o id do registro alterado (sem valores pessoais).
-// O servidor (server.ts) recusa subir se houver ferramenta de escrita habilitada.
-import { contasDoDiaInput, resumoDoMesInput, mensalidadesDoMesInput, alunosAtivosInput } from "./schemas";
+// LEITURA (kind "read"): consultas; o banco só deixa o token do MCP chamar as RPCs
+// da lista fechada c_leitura (hook public.mcp_somente_leitura).
+// ESCRITA (kind "write"): sempre em DUAS ETAPAS — "preparar_*" devolve um resumo +
+// código de confirmação (nada é alterado); "confirmar_*" executa só com esse
+// código (uso único, 10 min, preso ao usuário e ao que foi resumido). Permissão,
+// regras e auditoria (mcp_audit_log) ficam no banco; o hook só aceita as RPCs da
+// lista c_escrita. Nova ferramenta de escrita = nova revisão de segurança.
+import {
+  contasDoDiaInput,
+  resumoDoMesInput,
+  mensalidadesDoMesInput,
+  alunosAtivosInput,
+  prepararBaixaMensalidadesInput,
+  confirmarBaixaMensalidadesInput,
+} from "./schemas";
 import { contasDoDia } from "./tools/contasDoDia";
 import { resumoDoMes } from "./tools/resumoDoMes";
 import { mensalidadesDoMes } from "./tools/mensalidadesDoMes";
 import { alunosAtivos } from "./tools/alunosAtivos";
+import { prepararBaixaMensalidades, confirmarBaixaMensalidades } from "./tools/baixaMensalidades";
 import type { Db } from "./tools/common";
 
 export type ToolDef = {
@@ -60,7 +65,8 @@ export const READ_TOOLS: ToolDef[] = [
     title: "Mensalidades do mês",
     description:
       "Mensalidades de um mês por aluno (pelo mês de competência, como na tela Mensalidades): pagador, valor, " +
-      "vencimento, status (pago, pendente ou atrasado) e data do pagamento, com totais. Canceladas não aparecem.",
+      "vencimento, status (pago, pendente ou atrasado) e data do pagamento, com totais. Canceladas não aparecem. " +
+      "O campo 'id' identifica a mensalidade para preparar_baixa_mensalidades.",
     inputSchema: mensalidadesDoMesInput,
     run: mensalidadesDoMes,
   },
@@ -76,8 +82,30 @@ export const READ_TOOLS: ToolDef[] = [
   },
 ];
 
-// Fase 2 — apenas planejadas. NÃO registrar até nova revisão de segurança.
-export const WRITE_TOOLS_PLANEJADAS = [
-  { name: "marcar_como_pago", kind: "write", enabled: false, exigeConfirmacao: true },
-  { name: "lancar_mensalidade", kind: "write", enabled: false, exigeConfirmacao: true },
-] as const;
+export const WRITE_TOOLS: ToolDef[] = [
+  {
+    name: "preparar_baixa_mensalidades",
+    kind: "write",
+    title: "Preparar baixa de mensalidades",
+    description:
+      "PRIMEIRA ETAPA para dar baixa (marcar como paga) em mensalidades. NÃO altera nada: confere as mensalidades " +
+      "(pelos ids de mensalidades_do_mes ou contas_do_dia) e devolve um resumo (aluno, valor, total, data do pagamento) " +
+      "e um codigo_confirmacao. Só mensalidades pendentes entram; pagas, canceladas ou não encontradas vêm em " +
+      "ignoradas/nao_encontradas. Máximo 50 por vez. Depois de chamar, MOSTRE o resumo ao usuário e PERGUNTE se " +
+      "pode dar baixa; só então use confirmar_baixa_mensalidades.",
+    inputSchema: prepararBaixaMensalidadesInput,
+    run: (db, args) => prepararBaixaMensalidades(db, args),
+  },
+  {
+    name: "confirmar_baixa_mensalidades",
+    kind: "write",
+    title: "Confirmar baixa de mensalidades",
+    description:
+      "SEGUNDA ETAPA: dá baixa nas mensalidades resumidas por preparar_baixa_mensalidades. Use SOMENTE depois que o " +
+      "usuário confirmar explicitamente, nesta conversa, o resumo mostrado. Recebe o codigo_confirmacao (uso único, " +
+      "vale 10 minutos). Cada baixa fica registrada (quem, quando, antes e depois). Para desfazer, o usuário reabre " +
+      "a mensalidade na tela Financeiro → Mensalidades.",
+    inputSchema: confirmarBaixaMensalidadesInput,
+    run: (db, args) => confirmarBaixaMensalidades(db, args),
+  },
+];
