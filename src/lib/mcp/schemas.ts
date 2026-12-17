@@ -53,7 +53,7 @@ export function resolveMonth(args: MesAnoArgs, today: string) {
   return { ano, mes, inicio, proximo: prox, rotulo: `${pad(mes)}/${ano}` };
 }
 
-// ---- Escrita: dar baixa em mensalidades (duas etapas) ----
+// ---- Escrita: preparar baixa de mensalidades (a confirmação é no site) ----
 
 export const prepararBaixaMensalidadesInput = z.strictObject({
   ids: z
@@ -66,11 +66,5 @@ export const prepararBaixaMensalidadesInput = z.strictObject({
     .describe("Data do pagamento (AAAA-MM-DD). Se omitida, usa hoje (fuso de São Paulo). Não pode ser futura."),
 });
 
-export const confirmarBaixaMensalidadesInput = z.strictObject({
-  codigo_confirmacao: z
-    .uuid()
-    .describe("O 'codigo_confirmacao' devolvido por preparar_baixa_mensalidades."),
-});
 
 export type PrepararBaixaArgs = z.infer<typeof prepararBaixaMensalidadesInput>;
-export type ConfirmarBaixaArgs = z.infer<typeof confirmarBaixaMensalidadesInput>;

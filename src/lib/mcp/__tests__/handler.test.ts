@@ -40,12 +40,12 @@ describe("handler MCP (protocolo)", () => {
     expect(json.result.capabilities.tools).toBeDefined();
   });
 
-  it("tools/list traz 4 de leitura e 2 de escrita, com esquemas estritos", async () => {
+  it("tools/list traz 4 de leitura e 1 de escrita (preparar), com esquemas estritos", async () => {
     const { json } = await rpc("tools/list", {}, 2);
     const tools = json.result.tools;
     expect(tools.map((t: { name: string }) => t.name)).toEqual([
       "contas_do_dia", "resumo_do_mes", "mensalidades_do_mes", "alunos_ativos",
-      "preparar_baixa_mensalidades", "confirmar_baixa_mensalidades",
+      "preparar_baixa_mensalidades",
     ]);
     for (const t of tools) {
       expect(t.annotations.readOnlyHint).toBe(!t.name.includes("baixa"));

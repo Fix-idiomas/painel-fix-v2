@@ -2,9 +2,9 @@
 //
 // LEITURA (kind "read"): consultas; o banco só deixa o token do MCP chamar as RPCs
 // da lista fechada c_leitura (hook public.mcp_somente_leitura).
-// ESCRITA (kind "write"): sempre em DUAS ETAPAS — "preparar_*" devolve um resumo +
-// código de confirmação (nada é alterado); "confirmar_*" executa só com esse
-// código (uso único, 10 min, preso ao usuário e ao que foi resumido). Permissão,
+// ESCRITA (kind "write"): o MCP só PREPARA. "preparar_*" devolve um resumo + um
+// LINK; quem confirma é o usuário, logado no site (o banco recusa confirmação
+// vinda de token OAuth — no 1º teste real a IA confirmou sozinha). Permissão,
 // regras e auditoria (mcp_audit_log) ficam no banco; o hook só aceita as RPCs da
 // lista c_escrita. Nova ferramenta de escrita = nova revisão de segurança.
 import {
@@ -13,13 +13,12 @@ import {
   mensalidadesDoMesInput,
   alunosAtivosInput,
   prepararBaixaMensalidadesInput,
-  confirmarBaixaMensalidadesInput,
 } from "./schemas";
 import { contasDoDia } from "./tools/contasDoDia";
 import { resumoDoMes } from "./tools/resumoDoMes";
 import { mensalidadesDoMes } from "./tools/mensalidadesDoMes";
 import { alunosAtivos } from "./tools/alunosAtivos";
-import { prepararBaixaMensalidades, confirmarBaixaMensalidades } from "./tools/baixaMensalidades";
+import { prepararBaixaMensalidades } from "./tools/baixaMensalidades";
 import type { Db } from "./tools/common";
 
 export type ToolDef = {
@@ -88,24 +87,13 @@ export const WRITE_TOOLS: ToolDef[] = [
     kind: "write",
     title: "Preparar baixa de mensalidades",
     description:
-      "PRIMEIRA ETAPA para dar baixa (marcar como paga) em mensalidades. NÃO altera nada: confere as mensalidades " +
-      "(pelos ids de mensalidades_do_mes ou contas_do_dia) e devolve um resumo (aluno, valor, total, data do pagamento) " +
-      "e um codigo_confirmacao. Só mensalidades pendentes entram; pagas, canceladas ou não encontradas vêm em " +
-      "ignoradas/nao_encontradas. Máximo 50 por vez. Depois de chamar, MOSTRE o resumo ao usuário e PERGUNTE se " +
-      "pode dar baixa; só então use confirmar_baixa_mensalidades.",
+      "Prepara a baixa (marcar como paga) de mensalidades, pelos ids de mensalidades_do_mes ou contas_do_dia. " +
+      "NÃO altera nada: devolve um resumo (aluno, valor, total, data do pagamento) e um link_confirmacao. A baixa só " +
+      "acontece quando o USUÁRIO abre esse link, logado no fixdash, e clica em Confirmar (vale 15 minutos) — você " +
+      "não consegue confirmar por ele. Mostre o resumo, entregue o link e não diga que a baixa foi feita. Só " +
+      "mensalidades pendentes entram; pagas, canceladas ou não encontradas vêm em ignoradas/nao_encontradas. " +
+      "Máximo 50 por vez.",
     inputSchema: prepararBaixaMensalidadesInput,
     run: (db, args) => prepararBaixaMensalidades(db, args),
-  },
-  {
-    name: "confirmar_baixa_mensalidades",
-    kind: "write",
-    title: "Confirmar baixa de mensalidades",
-    description:
-      "SEGUNDA ETAPA: dá baixa nas mensalidades resumidas por preparar_baixa_mensalidades. Use SOMENTE depois que o " +
-      "usuário confirmar explicitamente, nesta conversa, o resumo mostrado. Recebe o codigo_confirmacao (uso único, " +
-      "vale 10 minutos). Cada baixa fica registrada (quem, quando, antes e depois). Para desfazer, o usuário reabre " +
-      "a mensalidade na tela Financeiro → Mensalidades.",
-    inputSchema: confirmarBaixaMensalidadesInput,
-    run: (db, args) => confirmarBaixaMensalidades(db, args),
   },
 ];

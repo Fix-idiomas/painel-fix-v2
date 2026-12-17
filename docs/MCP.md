@@ -6,7 +6,7 @@ escola. É um padrão aberto: nada aqui é exclusivo de uma plataforma.
 
 - **URL:** `https://fixdash.com.br/api/mcp`
 - **Transporte:** Streamable HTTP (sem estado)
-- **Fase atual:** leitura + primeira escrita (baixa de mensalidades, em duas etapas)
+- **Fase atual:** leitura + primeira escrita (baixa de mensalidades: o MCP prepara, o usuário confirma no site)
 - **Login:** OAuth 2.1 com PKCE, usando o servidor OAuth do Supabase Auth do projeto
 
 ## Ferramentas (fase 1)
@@ -18,18 +18,25 @@ escola. É um padrão aberto: nada aqui é exclusivo de uma plataforma.
 | `mensalidades_do_mes` | `mes`, `ano` | mensalidades por aluno: pagador, valor, vencimento, status, data do pagamento, totais | mês de competência (igual à tela Mensalidades) |
 | `alunos_ativos` | — | nome, mensalidade, dia de vencimento, pagador | status `ativo` |
 
-### Escrita (duas etapas)
+### Escrita — o MCP prepara, o usuário confirma NO SITE
 
 | Ferramenta | Parâmetros | O que faz |
 |---|---|---|
-| `preparar_baixa_mensalidades` | `ids` (1–50, de `mensalidades_do_mes`/`contas_do_dia`), `pago_em` (opcional; padrão hoje SP; não futura, até 1 ano atrás) | **não altera nada**: devolve resumo (aluno, valor, total, data) + `codigo_confirmacao` (uso único, 10 min, preso ao usuário e ao resumo). Só pendentes entram |
-| `confirmar_baixa_mensalidades` | `codigo_confirmacao` | dá baixa no que foi resumido; o que deixou de estar pendente é ignorado; cada baixa vai para `mcp_audit_log` (antes/depois, cliente) |
+| `preparar_baixa_mensalidades` | `ids` (1–50, de `mensalidades_do_mes`/`contas_do_dia`), `pago_em` (opcional; padrão hoje SP; não futura, até 1 ano atrás) | **não altera nada**: devolve resumo (aluno, valor, total, data) + `link_confirmacao` (`/mcp/confirmar/<código>`, uso único, 15 min, preso ao usuário). Só pendentes entram |
 
-Regras no banco (`db/migrations/20261217_mcp_baixa_mensalidades.sql`): funções `SECURITY
-INVOKER` + checagem explícita de `is_admin_or_finance_write` e `tenant_can_write()`;
-`mcp_audit_log` só aceita inserção (sem update/delete); o hook aceita `POST` só nas funções
-da lista `c_escrita`. Mensagens `P0001` começando com `MCP: ` chegam ao usuário; outros
-erros do banco continuam genéricos. Desfazer uma baixa: reabrir na tela Mensalidades.
+A baixa só acontece quando o usuário abre o link **logado no fixdash** e clica em
+**Confirmar** (`src/app/(app)/mcp/confirmar/[codigo]/page.jsx`). **Por quê:** no 1º teste
+real (2026-12-17) a IA chamou a ferramenta de confirmar 3 s depois de preparar, sem
+perguntar — instrução na descrição da ferramenta não é garantia. Agora o banco recusa a
+confirmação vinda de token OAuth (`mcp_baixa_mensalidades_confirmar` e `_ver` checam
+`client_id`; o hook também não as lista).
+
+Regras no banco (`20261217_mcp_baixa_mensalidades.sql`, `20261217_mcp_desliga_confirmar.sql`,
+`20261217_mcp_confirmar_no_site.sql`): funções `SECURITY INVOKER` + checagem explícita de
+`is_admin_or_finance_write` e `tenant_can_write()`; `mcp_audit_log` só aceita inserção e
+guarda o `client_id` de quem preparou + `confirmado_no_site`. Mensagens `P0001` começando
+com `MCP: ` chegam ao usuário; outros erros seguem genéricos. Desfazer: reabrir a
+mensalidade na tela Mensalidades.
 
 As de leitura são marcadas `readOnlyHint: true`; as de escrita, `readOnlyHint: false`. Nenhuma devolve CPF, e-mail, endereço, data de
 nascimento ou foto. Gastos não têm "favorecido" cadastrado: descrição + categoria
@@ -142,7 +149,7 @@ no Supabase com o endereço de retorno dele.
 
 Primeira liberada: baixa de mensalidades (2026-12). Para cada nova escrita: função SQL
 `SECURITY INVOKER` com checagem explícita de permissão e de `tenant_can_write()`,
-fluxo preparar → confirmar com `mcp_confirmacoes`, linha em `mcp_audit_log` por registro
+fluxo preparar (MCP) → confirmar **no site** com `mcp_confirmacoes` (a função de confirmar recusa `client_id`), linha em `mcp_audit_log` por registro
 alterado, nome na lista `c_escrita` do hook, simulação no banco (transação desfeita) e
 teste com token real antes de liberar.
 
