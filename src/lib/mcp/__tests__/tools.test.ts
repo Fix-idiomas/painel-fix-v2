@@ -5,6 +5,7 @@ import { resumoDoMes } from "../tools/resumoDoMes";
 import { mensalidadesDoMes } from "../tools/mensalidadesDoMes";
 import { alunosAtivos } from "../tools/alunosAtivos";
 import { prepararBaixaMensalidades } from "../tools/baixaMensalidades";
+import { turmas, aulasDaTurma, prepararRegistroAula } from "../tools/aulas";
 import { AvisoError } from "../format";
 import { contasDoDiaInput, resumoDoMesInput, alunosAtivosInput, resolveMonth } from "../schemas";
 
@@ -204,5 +205,54 @@ describe("preparar_baixa_mensalidades (a confirmação é no site)", () => {
 
     db._rpcResults.mcp_baixa_mensalidades_preparar = { data: null, error: { code: "42501", message: "permission denied for table payments" } };
     await expect(prepararBaixaMensalidades(db, { ids: [ID1] })).rejects.toThrow("Falha ao consultar mensalidades para baixa.");
+  });
+});
+
+describe("pedagógico: turmas, aulas e preparar registro de aula", () => {
+  const T = "44444444-4444-4444-8444-444444444444";
+  const A = "55555555-5555-4555-8555-555555555555";
+  const COD = "66666666-6666-4666-8666-666666666666";
+
+  it("turmas e aulas_da_turma usam RPCs de leitura via GET", async () => {
+    db._rpcResults.mcp_turmas = { data: [{ id: T, nome: "Turma A", alunos: [] }], error: null };
+    db._rpcResults.mcp_aulas_da_turma = { data: [{ id: "s1", conteudo: "simple present" }], error: null };
+    expect(await turmas(db)).toMatchObject({ quantidade: 1 });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_turmas", {}, { get: true });
+    expect(await aulasDaTurma(db, { turma_id: T })).toMatchObject({ quantidade: 1 });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_aulas_da_turma", { p_turma: T, p_limite: 10 }, { get: true });
+    expect(db.from).not.toHaveBeenCalled();
+  });
+
+  it("preparar_registro_aula chama a RPC (POST) e devolve link, sem o código solto", async () => {
+    db._rpcResults.mcp_registro_aula_preparar = {
+      data: { turma: "Turma A", data: "2026-12-17", hora: "14:00", duracao_horas: 0.5, presencas: [], avisos: [], codigo_confirmacao: COD, expira_em: "x" },
+      error: null,
+    };
+    const r = await prepararRegistroAula(db, {
+      turma_id: T, data: "2026-12-17", conteudo: "future tense",
+      presencas: [{ aluno_id: A, presente: false, observacao: "avisou" }],
+    });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_registro_aula_preparar", {
+      p_turma: T, p_data: "2026-12-17", p_hora: null, p_duracao_horas: null, p_conteudo: "future tense",
+      p_presencas: [{ aluno_id: A, presente: false, observacao: "avisou" }],
+    });
+    expect(r).toMatchObject({ turma: "Turma A", link_confirmacao: `https://fixdash.com.br/mcp/confirmar/${COD}` });
+    expect(r).not.toHaveProperty("codigo_confirmacao");
+    expect(r.proximo_passo).toMatch(/NADA FOI REGISTRADO/);
+  });
+
+  it("recusa parâmetros inválidos antes do banco", async () => {
+    await expect(prepararRegistroAula(db, { turma_id: "x", data: "2026-12-17" } as never)).rejects.toThrow();
+    await expect(prepararRegistroAula(db, { turma_id: T, data: "17/12/2026" } as never)).rejects.toThrow();
+    await expect(prepararRegistroAula(db, { turma_id: T, data: "2026-12-17", hora: "25:00" })).rejects.toThrow();
+    await expect(prepararRegistroAula(db, { turma_id: T, data: "2026-12-17", duracao_horas: 0 })).rejects.toThrow();
+    await expect(prepararRegistroAula(db, { turma_id: T, data: "2026-12-17", conteudo: "x".repeat(2001) })).rejects.toThrow();
+    await expect(prepararRegistroAula(db, { turma_id: T, data: "2026-12-17", presencas: [{ aluno_id: A, presente: true, extra: 1 }] } as never)).rejects.toThrow();
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it("mensagem MCP do banco chega ao usuário", async () => {
+    db._rpcResults.mcp_registro_aula_preparar = { data: null, error: { code: "P0001", message: "MCP: a data da aula não pode ser futura." } };
+    await expect(prepararRegistroAula(db, { turma_id: T, data: "2026-12-17" })).rejects.toThrow("a data da aula não pode ser futura.");
   });
 });

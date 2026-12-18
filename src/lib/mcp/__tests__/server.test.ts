@@ -85,18 +85,18 @@ describe("runTool", () => {
 });
 
 describe("registerTools", () => {
-  it("registra 4 de leitura (somente leitura) e 1 de escrita (não somente leitura); nenhuma confirma", () => {
+  it("registra 6 de leitura (somente leitura) e 2 de escrita (não somente leitura); nenhuma confirma", () => {
     const registerTool = vi.fn();
     registerTools({ registerTool }, deps());
     expect(registerTool.mock.calls.map((c) => c[0])).toEqual([
-      "contas_do_dia", "resumo_do_mes", "mensalidades_do_mes", "alunos_ativos",
-      "preparar_baixa_mensalidades",
+      "contas_do_dia", "resumo_do_mes", "mensalidades_do_mes", "alunos_ativos", "turmas", "aulas_da_turma",
+      "preparar_baixa_mensalidades", "preparar_registro_aula",
     ]);
     expect(registerTool.mock.calls.some((c) => String(c[0]).startsWith("confirmar"))).toBe(false);
-    for (const c of registerTool.mock.calls.slice(0, 4)) {
+    for (const c of registerTool.mock.calls.slice(0, 6)) {
       expect(c[1].annotations).toEqual({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
     }
-    for (const c of registerTool.mock.calls.slice(4)) {
+    for (const c of registerTool.mock.calls.slice(6)) {
       expect(c[1].annotations).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false });
     }
     expect(READ_TOOLS.every((t) => t.kind === "read")).toBe(true);

@@ -13,12 +13,16 @@ import {
   mensalidadesDoMesInput,
   alunosAtivosInput,
   prepararBaixaMensalidadesInput,
+  turmasInput,
+  aulasDaTurmaInput,
+  prepararRegistroAulaInput,
 } from "./schemas";
 import { contasDoDia } from "./tools/contasDoDia";
 import { resumoDoMes } from "./tools/resumoDoMes";
 import { mensalidadesDoMes } from "./tools/mensalidadesDoMes";
 import { alunosAtivos } from "./tools/alunosAtivos";
 import { prepararBaixaMensalidades } from "./tools/baixaMensalidades";
+import { turmas, aulasDaTurma, prepararRegistroAula } from "./tools/aulas";
 import type { Db } from "./tools/common";
 
 export type ToolDef = {
@@ -79,6 +83,26 @@ export const READ_TOOLS: ToolDef[] = [
     inputSchema: alunosAtivosInput,
     run: (db) => alunosAtivos(db),
   },
+  {
+    name: "turmas",
+    kind: "read",
+    title: "Turmas",
+    description:
+      "Turmas da escola com professor, grade (dia da semana 0=domingo, horário e duração), alunos ativos (id e nome) " +
+      "e data da última aula registrada. Use os ids para aulas_da_turma e preparar_registro_aula.",
+    inputSchema: turmasInput,
+    run: (db) => turmas(db),
+  },
+  {
+    name: "aulas_da_turma",
+    kind: "read",
+    title: "Aulas da turma",
+    description:
+      "Últimas aulas registradas de uma turma: data e hora, duração, conteúdo ministrado, presentes e ausentes. " +
+      "Útil para saber em que ponto do conteúdo a turma está.",
+    inputSchema: aulasDaTurmaInput,
+    run: (db, args) => aulasDaTurma(db, args),
+  },
 ];
 
 export const WRITE_TOOLS: ToolDef[] = [
@@ -95,5 +119,18 @@ export const WRITE_TOOLS: ToolDef[] = [
       "Máximo 50 por vez.",
     inputSchema: prepararBaixaMensalidadesInput,
     run: (db, args) => prepararBaixaMensalidades(db, args),
+  },
+  {
+    name: "preparar_registro_aula",
+    kind: "write",
+    title: "Preparar registro de aula",
+    description:
+      "Prepara o registro de uma aula ministrada (turma, data, horário, duração, conteúdo e presença). NÃO registra " +
+      "nada: devolve um resumo e um link_confirmacao. A aula só é registrada quando o USUÁRIO abre esse link, logado " +
+      "no fixdash, e clica em Confirmar (vale 15 minutos) — você não consegue confirmar por ele. Horário e duração " +
+      "omitidos vêm da grade da turma. Alunos não informados em 'presencas' ficam como presentes. Leia 'avisos' " +
+      "(ex.: já existe aula da turma no mesmo dia). Aula registrada entra no repasse ao professor.",
+    inputSchema: prepararRegistroAulaInput,
+    run: (db, args) => prepararRegistroAula(db, args),
   },
 ];

@@ -1,12 +1,12 @@
 "use client";
 
-// Confirmação, no site, de uma baixa de mensalidades PREPARADA pelo MCP (IA).
-// A IA não consegue confirmar: o banco só aceita esta confirmação vinda da
-// sessão do site. O link chega ao usuário pela IA: /mcp/confirmar/<código>.
+// Confirmação, no site, de um pedido PREPARADO pelo MCP (assistente de IA):
+// baixa de mensalidades ou registro de aula. A IA não consegue confirmar: o
+// banco só aceita a confirmação vinda da sessão do site. Link: /mcp/confirmar/<código>.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, Clock, Loader2, ShieldCheck } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, Clock, Loader2, ShieldCheck } from "lucide-react";
 import { financeGateway } from "@/lib/financeGateway";
 
 function money(v) {
@@ -20,9 +20,165 @@ function fmtHora(iso) {
   if (!iso) return "—";
   return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 }
+function fmtHoras(h) {
+  const n = Number(h) || 0;
+  return `${String(n).replace(".", ",")} h`;
+}
 const STATUS_PT = { pending: "pendente", paid: "paga", canceled: "cancelada" };
 
-export default function ConfirmarBaixaMcpPage() {
+const TITULO = {
+  baixa_mensalidades: "Confirmar baixa de mensalidades",
+  registro_aula: "Confirmar registro de aula",
+};
+
+// ─── Baixa de mensalidades ───────────────────────────────────────
+function ResumoBaixa({ resumo }) {
+  const pendentes = (resumo.mensalidades || []).filter((m) => m.status === "pending");
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-[var(--p-text-muted)]">
+            <tr>
+              <th className="py-2 pr-3 font-medium">Aluno</th>
+              <th className="py-2 pr-3 font-medium">Competência</th>
+              <th className="py-2 pr-3 font-medium">Vencimento</th>
+              <th className="py-2 pr-3 text-right font-medium">Valor</th>
+              <th className="py-2 font-medium">Situação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(resumo.mensalidades || []).map((m) => (
+              <tr key={m.id} className="border-t border-[var(--p-border)]">
+                <td className="py-2 pr-3">
+                  <div className="font-medium">{m.aluno || "(sem nome)"}</div>
+                  {m.pagador && <div className="text-xs text-[var(--p-text-muted)]">{m.pagador}</div>}
+                </td>
+                <td className="py-2 pr-3">{m.competencia}</td>
+                <td className="py-2 pr-3">{fmtBRDate(m.vencimento)}</td>
+                <td className="py-2 pr-3 text-right">{money(m.valor)}</td>
+                <td className="py-2">{STATUS_PT[m.status] || m.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="text-sm">
+        <div>
+          Data do pagamento: <strong>{fmtBRDate(resumo.pago_em)}</strong>
+        </div>
+        <div>
+          Total a dar baixa: <strong>{money(resumo.total_pendente)}</strong> ({pendentes.length}{" "}
+          {pendentes.length === 1 ? "mensalidade pendente" : "mensalidades pendentes"})
+        </div>
+      </div>
+    </>
+  );
+}
+
+function podeConfirmarBaixa(resumo) {
+  return (resumo.mensalidades || []).some((m) => m.status === "pending");
+}
+
+function ResultadoBaixa({ r }) {
+  return (
+    <>
+      <p className="flex items-center gap-2 font-semibold text-[var(--p-success)]">
+        <CheckCircle2 className="h-5 w-5" />
+        Baixa feita em {r.baixadas} {r.baixadas === 1 ? "mensalidade" : "mensalidades"} · {money(r.total)} · pago em{" "}
+        {fmtBRDate(r.pago_em)}
+      </p>
+      {r.ignoradas?.length > 0 && (
+        <p className="text-sm text-[var(--p-text-muted)]">
+          Ignoradas (deixaram de estar pendentes): {r.ignoradas.map((i) => i.aluno || i.id).join(", ")}
+        </p>
+      )}
+      <Link href="/financeiro/mensalidades" className="p-btn p-btn-ghost inline-flex">
+        Ver mensalidades
+      </Link>
+    </>
+  );
+}
+
+// ─── Registro de aula ────────────────────────────────────────────
+function ResumoAula({ resumo }) {
+  const presencas = resumo.presencas || [];
+  const ausentes = presencas.filter((p) => !p.presente).length;
+  return (
+    <>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+        <div className="col-span-2">
+          <dt className="text-[var(--p-text-muted)]">Turma</dt>
+          <dd className="font-medium">{resumo.turma || "—"}</dd>
+          {resumo.professor && <dd className="text-xs text-[var(--p-text-muted)]">Prof. {resumo.professor}</dd>}
+        </div>
+        <div>
+          <dt className="text-[var(--p-text-muted)]">Data e horário</dt>
+          <dd className="font-medium">
+            {fmtBRDate(resumo.data)} · {resumo.hora}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-[var(--p-text-muted)]">Duração</dt>
+          <dd className="font-medium">{fmtHoras(resumo.duracao_horas)}</dd>
+        </div>
+      </dl>
+
+      <div className="text-sm">
+        <div className="text-[var(--p-text-muted)]">Conteúdo ministrado</div>
+        <p className="mt-1 whitespace-pre-wrap rounded-md border border-[var(--p-border)] p-3">
+          {resumo.conteudo || <span className="text-[var(--p-text-muted)]">(sem conteúdo)</span>}
+        </p>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-[var(--p-text-muted)]">
+            <tr>
+              <th className="py-2 pr-3 font-medium">Aluno</th>
+              <th className="py-2 pr-3 font-medium">Presença</th>
+              <th className="py-2 font-medium">Observação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {presencas.map((p) => (
+              <tr key={p.aluno_id} className="border-t border-[var(--p-border)]">
+                <td className="py-2 pr-3 font-medium">{p.aluno}</td>
+                <td className={`py-2 pr-3 ${p.presente ? "" : "font-medium text-[var(--p-danger)]"}`}>
+                  {p.presente ? "presente" : "ausente"}
+                  {!p.informado && <span className="text-xs text-[var(--p-text-muted)]"> (padrão)</span>}
+                </td>
+                <td className="py-2">{p.observacao || ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-2 text-xs text-[var(--p-text-muted)]">
+          {presencas.length} {presencas.length === 1 ? "aluno ativo" : "alunos ativos"} · {ausentes}{" "}
+          {ausentes === 1 ? "ausente" : "ausentes"}. A aula entra no repasse do professor.
+        </p>
+      </div>
+    </>
+  );
+}
+
+function ResultadoAula({ r }) {
+  return (
+    <>
+      <p className="flex items-center gap-2 font-semibold text-[var(--p-success)]">
+        <CheckCircle2 className="h-5 w-5" />
+        Aula registrada · {r.turma} · {fmtBRDate(r.data)} {r.hora} · {fmtHoras(r.duracao_horas)} · {r.presentes} de{" "}
+        {r.presencas} presentes
+      </p>
+      <Link href="/turmas" className="p-btn p-btn-ghost inline-flex">
+        Ver turmas
+      </Link>
+    </>
+  );
+}
+
+// ─── Página ──────────────────────────────────────────────────────
+export default function ConfirmarPedidoMcpPage() {
   const { codigo } = useParams();
   const [resumo, setResumo] = useState(null);
   const [erro, setErro] = useState("");
@@ -34,7 +190,7 @@ export default function ConfirmarBaixaMcpPage() {
     setCarregando(true);
     setErro("");
     try {
-      setResumo(await financeGateway.getMcpBaixa(String(codigo || "")));
+      setResumo(await financeGateway.getMcpConfirmacao(String(codigo || "")));
     } catch (e) {
       setErro(e?.message || "Não foi possível carregar a confirmação.");
     } finally {
@@ -50,22 +206,24 @@ export default function ConfirmarBaixaMcpPage() {
     setEnviando(true);
     setErro("");
     try {
-      setResultado(await financeGateway.confirmMcpBaixa(String(codigo || "")));
+      setResultado(await financeGateway.confirmMcpConfirmacao(String(codigo || "")));
     } catch (e) {
-      setErro(e?.message || "Não foi possível confirmar a baixa.");
+      setErro(e?.message || "Não foi possível confirmar.");
       carregar();
     } finally {
       setEnviando(false);
     }
   }
 
-  const pendentes = (resumo?.mensalidades || []).filter((m) => m.status === "pending");
-  const podeConfirmar = resumo?.estado === "pendente" && pendentes.length > 0 && !resultado;
+  const acao = resumo?.acao;
+  const temItens = acao === "baixa_mensalidades" ? !!resumo && podeConfirmarBaixa(resumo) : acao === "registro_aula";
+  const podeConfirmar = resumo?.estado === "pendente" && temItens && !resultado;
+  const voltar = acao === "registro_aula" ? "/turmas" : "/financeiro/mensalidades";
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Confirmar baixa de mensalidades</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{TITULO[acao] || "Confirmar pedido do assistente"}</h1>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-[var(--p-text-muted)]">
           <ShieldCheck className="h-4 w-4" />
           Pedido preparado pelo assistente de IA. Nada foi alterado até você confirmar aqui.
@@ -87,28 +245,14 @@ export default function ConfirmarBaixaMcpPage() {
 
       {resultado && (
         <div className="p-card space-y-3 p-5">
-          <p className="flex items-center gap-2 font-semibold text-[var(--p-success)]">
-            <CheckCircle2 className="h-5 w-5" />
-            Baixa feita em {resultado.baixadas} {resultado.baixadas === 1 ? "mensalidade" : "mensalidades"} ·{" "}
-            {money(resultado.total)} · pago em {fmtBRDate(resultado.pago_em)}
-          </p>
-          {resultado.ignoradas?.length > 0 && (
-            <p className="text-sm text-[var(--p-text-muted)]">
-              Ignoradas (deixaram de estar pendentes): {resultado.ignoradas.map((i) => i.aluno || i.id).join(", ")}
-            </p>
-          )}
-          <Link href="/financeiro/mensalidades" className="p-btn p-btn-ghost inline-flex">
-            Ver mensalidades
-          </Link>
+          {resultado.acao === "registro_aula" ? <ResultadoAula r={resultado} /> : <ResultadoBaixa r={resultado} />}
         </div>
       )}
 
       {resumo && !resultado && (
         <div className="p-card space-y-4 p-5">
           {resumo.estado === "usado" && (
-            <p className="text-sm font-medium">
-              Este pedido já foi confirmado às {fmtHora(resumo.usado_em)}. Nada a fazer.
-            </p>
+            <p className="text-sm font-medium">Este pedido já foi confirmado às {fmtHora(resumo.usado_em)}. Nada a fazer.</p>
           )}
           {resumo.estado === "expirado" && (
             <p className="flex items-center gap-2 text-sm font-medium text-[var(--p-danger)]">
@@ -123,53 +267,26 @@ export default function ConfirmarBaixaMcpPage() {
             </p>
           )}
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-[var(--p-text-muted)]">
-                <tr>
-                  <th className="py-2 pr-3 font-medium">Aluno</th>
-                  <th className="py-2 pr-3 font-medium">Competência</th>
-                  <th className="py-2 pr-3 font-medium">Vencimento</th>
-                  <th className="py-2 pr-3 text-right font-medium">Valor</th>
-                  <th className="py-2 font-medium">Situação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {resumo.mensalidades.map((m) => (
-                  <tr key={m.id} className="border-t border-[var(--p-border)]">
-                    <td className="py-2 pr-3">
-                      <div className="font-medium">{m.aluno || "(sem nome)"}</div>
-                      {m.pagador && <div className="text-xs text-[var(--p-text-muted)]">{m.pagador}</div>}
-                    </td>
-                    <td className="py-2 pr-3">{m.competencia}</td>
-                    <td className="py-2 pr-3">{fmtBRDate(m.vencimento)}</td>
-                    <td className="py-2 pr-3 text-right">{money(m.valor)}</td>
-                    <td className="py-2">{STATUS_PT[m.status] || m.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {(resumo.avisos || []).map((a) => (
+            <p
+              key={a}
+              className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              {a}
+            </p>
+          ))}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--p-border)] pt-4">
-            <div className="text-sm">
-              <div>
-                Data do pagamento: <strong>{fmtBRDate(resumo.pago_em)}</strong>
-              </div>
-              <div>
-                Total a dar baixa: <strong>{money(resumo.total_pendente)}</strong> ({pendentes.length}{" "}
-                {pendentes.length === 1 ? "mensalidade pendente" : "mensalidades pendentes"})
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <Link href="/financeiro/mensalidades" className="p-btn p-btn-ghost">
-                Não confirmar
-              </Link>
-              <button className="p-btn p-btn-primary" onClick={confirmar} disabled={!podeConfirmar || enviando}>
-                {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                <span>Confirmar baixa</span>
-              </button>
-            </div>
+          {acao === "registro_aula" ? <ResumoAula resumo={resumo} /> : <ResumoBaixa resumo={resumo} />}
+
+          <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--p-border)] pt-4">
+            <Link href={voltar} className="p-btn p-btn-ghost">
+              Não confirmar
+            </Link>
+            <button className="p-btn p-btn-primary" onClick={confirmar} disabled={!podeConfirmar || enviando}>
+              {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+              <span>{acao === "registro_aula" ? "Confirmar registro" : "Confirmar baixa"}</span>
+            </button>
           </div>
         </div>
       )}

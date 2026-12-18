@@ -17,12 +17,20 @@ escola. É um padrão aberto: nada aqui é exclusivo de uma plataforma.
 | `resumo_do_mes` | `mes` (1–12), `ano` (opcionais; padrão mês atual) | entradas, saídas, saldo realizado e previsto, contas pendentes | vencimento no mês (igual ao Dashboard financeiro) |
 | `mensalidades_do_mes` | `mes`, `ano` | mensalidades por aluno: pagador, valor, vencimento, status, data do pagamento, totais | mês de competência (igual à tela Mensalidades) |
 | `alunos_ativos` | — | nome, mensalidade, dia de vencimento, pagador | status `ativo` |
+| `turmas` | — | turmas com professor, grade, alunos ativos (id, nome) e última aula | RLS (dono vê todas; professor, as suas) |
+| `aulas_da_turma` | `turma_id`, `limite` (1–50, padrão 10) | últimas aulas: data/hora, duração, conteúdo, presentes e ausentes | — |
 
 ### Escrita — o MCP prepara, o usuário confirma NO SITE
 
 | Ferramenta | Parâmetros | O que faz |
 |---|---|---|
 | `preparar_baixa_mensalidades` | `ids` (1–50, de `mensalidades_do_mes`/`contas_do_dia`), `pago_em` (opcional; padrão hoje SP; não futura, até 1 ano atrás) | **não altera nada**: devolve resumo (aluno, valor, total, data) + `link_confirmacao` (`/mcp/confirmar/<código>`, uso único, 15 min, preso ao usuário). Só pendentes entram |
+
+| `preparar_registro_aula` | `turma_id`, `data`, `hora`/`duracao_horas` (opcionais: vêm da grade), `conteudo` (até 2000), `presencas` [{`aluno_id`, `presente`, `observacao`}] (não informados = presentes) | **não registra nada**: resumo + `link_confirmacao`; avisa se a turma já tem aula no dia. Só dono ou professor da turma |
+
+A página `/mcp/confirmar/<código>` é única para todos os pedidos (funções genéricas
+`mcp_confirmacao_ver`/`_confirmar`, que despacham pela ação). Aula registrada entra no repasse
+ao professor — por isso também exige confirmação no site (`20261217_mcp_registro_aulas.sql`).
 
 A baixa só acontece quando o usuário abre o link **logado no fixdash** e clica em
 **Confirmar** (`src/app/(app)/mcp/confirmar/[codigo]/page.jsx`). **Por quê:** no 1º teste

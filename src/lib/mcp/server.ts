@@ -24,17 +24,19 @@ function erro(texto: string) {
   return { content: [{ type: "text" as const, text: texto }], isError: true };
 }
 
-// Só campos sem dado pessoal vão para o log: data/mês/ano/pago_em, a QUANTIDADE
-// de ids e o código de confirmação (o detalhe de cada baixa fica em mcp_audit_log).
+// Só campos sem dado pessoal vão para o log: datas, ids de turma, horário/duração,
+// QUANTIDADES (ids, presenças) e o código. Nunca conteúdo de aula, observações ou
+// nomes (o detalhe de cada escrita fica em mcp_audit_log).
 function paramsParaLog(args: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (args && typeof args === "object") {
     const a = args as Record<string, unknown>;
-    for (const k of ["data", "mes", "ano", "pago_em", "codigo_confirmacao"]) {
+    for (const k of ["data", "mes", "ano", "pago_em", "codigo_confirmacao", "turma_id", "hora", "duracao_horas", "limite"]) {
       const v = a[k];
       if ((typeof v === "string" && v.length <= 40) || typeof v === "number") out[k] = v;
     }
     if (Array.isArray(a.ids)) out.qtd_ids = a.ids.length;
+    if (Array.isArray(a.presencas)) out.qtd_presencas = a.presencas.length;
   }
   return out;
 }
