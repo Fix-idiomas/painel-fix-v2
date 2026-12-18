@@ -243,32 +243,3 @@ describe("paymentGateway.bulkReopenPayments", () => {
     await expect(paymentGateway.bulkReopenPayments([])).rejects.toThrow("obrigatória");
   });
 });
-
-describe("paymentGateway — baixa preparada pelo MCP", () => {
-  const COD = "33333333-3333-4333-8333-333333333333";
-
-  it("getMcpBaixa lê o resumo via GET", async () => {
-    mock._rpcResults.mcp_baixa_mensalidades_ver = { data: { estado: "pendente", mensalidades: [] }, error: null };
-    const r = await paymentGateway.getMcpBaixa(COD);
-    expect(mock.rpc).toHaveBeenCalledWith("mcp_baixa_mensalidades_ver", { p_codigo: COD }, { get: true });
-    expect(r.estado).toBe("pendente");
-  });
-
-  it("confirmMcpBaixa confirma via POST", async () => {
-    mock._rpcResults.mcp_baixa_mensalidades_confirmar = { data: { baixadas: 2 }, error: null };
-    const r = await paymentGateway.confirmMcpBaixa(COD);
-    expect(mock.rpc).toHaveBeenCalledWith("mcp_baixa_mensalidades_confirmar", { p_codigo: COD });
-    expect(r.baixadas).toBe(2);
-  });
-
-  it("mensagem MCP do banco chega limpa; erro sem código vazio é recusado", async () => {
-    mock._rpcResults.mcp_baixa_mensalidades_confirmar = { data: null, error: { code: "P0001", message: "MCP: este código já foi usado; nada foi alterado de novo." } };
-    await expect(paymentGateway.confirmMcpBaixa(COD)).rejects.toThrow(/^este código já foi usado/);
-    await expect(paymentGateway.confirmMcpBaixa("")).rejects.toThrow("obrigatório");
-  });
-
-  it("não engole outros erros", async () => {
-    mock._rpcResults.mcp_baixa_mensalidades_ver = { data: null, error: { code: "42501", message: "permission denied" } };
-    await expect(paymentGateway.getMcpBaixa(COD)).rejects.toThrow();
-  });
-});

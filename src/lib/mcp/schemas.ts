@@ -68,3 +68,38 @@ export const prepararBaixaMensalidadesInput = z.strictObject({
 
 
 export type PrepararBaixaArgs = z.infer<typeof prepararBaixaMensalidadesInput>;
+
+// ---- Pedagógico ----
+
+export const turmasInput = z.strictObject({});
+
+export const aulasDaTurmaInput = z.strictObject({
+  turma_id: z.uuid().describe("Id da turma (campo 'id' de turmas)."),
+  limite: z.number().int().min(1).max(50).optional().describe("Quantas aulas recentes trazer (1–50; padrão 10)."),
+});
+
+const horaSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM (ex.: 08:30).");
+
+export const prepararRegistroAulaInput = z.strictObject({
+  turma_id: z.uuid().describe("Id da turma (campo 'id' de turmas)."),
+  data: dataSchema.describe("Data da aula (AAAA-MM-DD). Não pode ser futura."),
+  hora: horaSchema.optional().describe("Horário de início (HH:MM). Se omitido, usa a grade da turma."),
+  duracao_horas: z.number().gt(0).max(8).optional().describe("Duração em horas (ex.: 0.5, 1). Se omitida, usa a grade da turma (ou 0,5)."),
+  conteudo: z.string().max(2000).optional().describe("Conteúdo ministrado na aula (até 2000 caracteres)."),
+  presencas: z
+    .array(
+      z.strictObject({
+        aluno_id: z.uuid().describe("Id do aluno (de turmas → alunos)."),
+        presente: z.boolean(),
+        observacao: z.string().max(300).optional(),
+      })
+    )
+    .max(100)
+    .optional()
+    .describe("Presença dos alunos. Alunos ativos da turma não informados ficam como PRESENTES."),
+});
+
+export type AulasDaTurmaArgs = z.infer<typeof aulasDaTurmaInput>;
+export type PrepararRegistroAulaArgs = z.infer<typeof prepararRegistroAulaInput>;

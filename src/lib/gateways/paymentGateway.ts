@@ -388,49 +388,4 @@ export const paymentGateway = {
     );
     return { succeeded, failed };
   },
-
-  // ---- Baixa preparada pelo MCP, confirmada aqui no site (/mcp/confirmar/[codigo]) ----
-  // O banco só aceita estas chamadas da sessão do site (sem claim client_id).
-  async getMcpBaixa(codigo: string): Promise<McpBaixaResumo> {
-    if (!codigo) throw new Error("Código de confirmação é obrigatório.");
-    const { data, error } = await supabase.rpc("mcp_baixa_mensalidades_ver", { p_codigo: codigo }, { get: true });
-    if (error) mcpErr("getMcpBaixa", error);
-    return data as McpBaixaResumo;
-  },
-
-  async confirmMcpBaixa(codigo: string): Promise<McpBaixaResultado> {
-    if (!codigo) throw new Error("Código de confirmação é obrigatório.");
-    const { data, error } = await supabase.rpc("mcp_baixa_mensalidades_confirmar", { p_codigo: codigo });
-    if (error) mcpErr("confirmMcpBaixa", error);
-    return data as McpBaixaResultado;
-  },
 };
-
-export interface McpBaixaResumo {
-  estado: "pendente" | "usado" | "expirado";
-  criado_em: string;
-  expira_em: string;
-  usado_em: string | null;
-  pago_em: string;
-  total_pendente: number;
-  mensalidades: Array<{ id: string; aluno: string | null; pagador: string | null; competencia: string; vencimento: string; valor: number; status: string }>;
-}
-
-export interface McpBaixaResultado {
-  baixadas: number;
-  total: number;
-  pago_em: string;
-  mensalidades: Array<{ id: string; aluno: string | null; valor: number }>;
-  ignoradas: Array<{ id: string; aluno: string | null; motivo: string }>;
-}
-
-// Mensagens das funções mcp_* ("MCP: ...", errcode P0001) são para o usuário;
-// o resto segue o mapeamento padrão.
-function mcpErr(ctx: string, error: unknown): never {
-  const e = error as { code?: string; message?: string };
-  if (e?.code === "P0001" && typeof e.message === "string" && e.message.startsWith("MCP: ")) {
-    console.error(`[gateway] ${ctx}:`, e.message);
-    throw new Error(e.message.slice(5));
-  }
-  return mapErr(ctx, error);
-}

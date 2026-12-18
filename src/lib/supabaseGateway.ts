@@ -12,6 +12,7 @@ import { expenseGateway } from "./gateways/expenseGateway";
 import { otherRevenueGateway } from "./gateways/otherRevenueGateway";
 import { financeKpisGateway } from "./gateways/financeKpisGateway";
 import { settingsGateway } from "./gateways/settingsGateway";
+import { mcpGateway } from "./gateways/mcpGateway";
 
 export const supabaseGateway = {
   getTenantId,
@@ -24,6 +25,7 @@ export const supabaseGateway = {
   ...otherRevenueGateway,
   ...financeKpisGateway,
   ...settingsGateway,
+  ...mcpGateway,
 };
 
 // Re-export helper for external use

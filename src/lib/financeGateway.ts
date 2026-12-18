@@ -18,11 +18,12 @@ async function cancelPayment(id: string, note?: string | null) {
 async function reopenPayment(id: string) {
   return supabaseGateway.reopenPayment(id);
 }
-async function getMcpBaixa(codigo: string) {
-  return supabaseGateway.getMcpBaixa(codigo);
+// Pedido preparado pelo MCP (IA), confirmado pelo usuário no site.
+async function getMcpConfirmacao(codigo: string) {
+  return supabaseGateway.getMcpConfirmacao(codigo);
 }
-async function confirmMcpBaixa(codigo: string) {
-  return supabaseGateway.confirmMcpBaixa(codigo);
+async function confirmMcpConfirmacao(codigo: string) {
+  return supabaseGateway.confirmMcpConfirmacao(codigo);
 }
 async function bulkMarkPaid(ids: string[]) {
   return supabaseGateway.bulkMarkPaid(ids);
@@ -341,8 +342,8 @@ export const financeGateway = {
   reopenPayment,
   bulkMarkPaid,
   bulkReopenPayments,
-  getMcpBaixa,
-  confirmMcpBaixa,
+  getMcpConfirmacao,
+  confirmMcpConfirmacao,
   previewGenerateMonth,
   generateMonth,
 
