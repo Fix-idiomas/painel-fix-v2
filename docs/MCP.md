@@ -19,6 +19,8 @@ escola. É um padrão aberto: nada aqui é exclusivo de uma plataforma.
 | `alunos_ativos` | — | nome, mensalidade, dia de vencimento, pagador | status `ativo` |
 | `turmas` | — | turmas com professor, grade, alunos ativos (id, nome) e última aula | RLS (dono vê todas; professor, as suas) |
 | `aulas_da_turma` | `turma_id`, `limite` (1–50, padrão 10) | últimas aulas: data/hora, duração, conteúdo, presentes e ausentes | — |
+| `lancamentos` | `tipo` (gasto \| outra_receita), `de`, `ate` (máx. 400 dias), `situacao` (todos, pendentes, atrasados, pagos) | gastos ou outras receitas com id, descrição, categoria, centro, valor, vencimento, situação, pago_em (até 300) | vencimento no período; cancelados fora |
+| `categorias_gasto` | — | categorias de gasto ativas | — |
 
 ### Escrita — o MCP prepara, o usuário confirma NO SITE
 
@@ -27,10 +29,13 @@ escola. É um padrão aberto: nada aqui é exclusivo de uma plataforma.
 | `preparar_baixa_mensalidades` | `ids` (1–50, de `mensalidades_do_mes`/`contas_do_dia`), `pago_em` (opcional; padrão hoje SP; não futura, até 1 ano atrás) | **não altera nada**: devolve resumo (aluno, valor, total, data) + `link_confirmacao` (`/mcp/confirmar/<código>`, uso único, 15 min, preso ao usuário). Só pendentes entram |
 
 | `preparar_registro_aula` | `turma_id`, `data`, `hora`/`duracao_horas` (opcionais: vêm da grade), `conteudo` (até 2000), `presencas` [{`aluno_id`, `presente`, `observacao`}] (não informados = presentes) | **não registra nada**: resumo + `link_confirmacao`; avisa se a turma já tem aula no dia. Só dono ou professor da turma |
+| `preparar_baixa_lancamentos` | `tipo`, `ids` (1–50), `pago_em` | baixa de gastos ou outras receitas; mesmas regras da baixa de mensalidades |
+| `preparar_lancamento` | `tipo`, `descricao`, `valor` (>0, ≤ 1 milhão), `vencimento` (1 ano atrás a 2 à frente), `categoria` (gasto: da lista), `centro_custo` (gasto: PJ/PF), `pago_em` (opcional) | novo gasto ou outra receita; competência = mês do vencimento; aviso de duplicidade |
 
 A página `/mcp/confirmar/<código>` é única para todos os pedidos (funções genéricas
 `mcp_confirmacao_ver`/`_confirmar`, que despacham pela ação). Aula registrada entra no repasse
 ao professor — por isso também exige confirmação no site (`20261217_mcp_registro_aulas.sql`).
+Gastos e outras receitas: `20261217_mcp_gastos_outras_receitas.sql`.
 
 A baixa só acontece quando o usuário abre o link **logado no fixdash** e clica em
 **Confirmar** (`src/app/(app)/mcp/confirmar/[codigo]/page.jsx`). **Por quê:** no 1º teste

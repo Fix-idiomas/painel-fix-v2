@@ -6,6 +6,7 @@ import { mensalidadesDoMes } from "../tools/mensalidadesDoMes";
 import { alunosAtivos } from "../tools/alunosAtivos";
 import { prepararBaixaMensalidades } from "../tools/baixaMensalidades";
 import { turmas, aulasDaTurma, prepararRegistroAula } from "../tools/aulas";
+import { lancamentos, categoriasGasto, prepararBaixaLancamentos, prepararLancamento } from "../tools/lancamentos";
 import { AvisoError } from "../format";
 import { contasDoDiaInput, resumoDoMesInput, alunosAtivosInput, resolveMonth } from "../schemas";
 
@@ -64,7 +65,7 @@ describe("contas_do_dia", () => {
     expect(db.rpc).toHaveBeenCalledWith("mcp_contas_do_dia", { p_data: TODAY }, { get: true });
     expect(db.from).not.toHaveBeenCalled();
     expect(r.a_pagar).toMatchObject({ quantidade: 2, total: 3250.5, total_pago: 3000, total_pendente: 250.5 });
-    expect(r.a_pagar.itens[0]).toEqual({ descricao: "Aluguel", categoria: "Imóvel", centro_de_custo: "PJ", valor: 3000, status: "pago", pago_em: "2026-12-11" });
+    expect(r.a_pagar.itens[0]).toEqual({ id: null, descricao: "Aluguel", categoria: "Imóvel", centro_de_custo: "PJ", valor: 3000, status: "pago", pago_em: "2026-12-11" });
     expect(r.a_pagar.itens[1].status).toBe("pendente");
     expect(r.a_receber).toMatchObject({ quantidade: 1, total: 500, total_recebido: 0, total_pendente: 500 });
     expect(r.a_receber.mensalidades[0]).toEqual({ id: null, aluno: "Ana", pagador: "Mãe da Ana", valor: 500, status: "pendente", pago_em: null });
@@ -254,5 +255,54 @@ describe("pedagógico: turmas, aulas e preparar registro de aula", () => {
   it("mensagem MCP do banco chega ao usuário", async () => {
     db._rpcResults.mcp_registro_aula_preparar = { data: null, error: { code: "P0001", message: "MCP: a data da aula não pode ser futura." } };
     await expect(prepararRegistroAula(db, { turma_id: T, data: "2026-12-17" })).rejects.toThrow("a data da aula não pode ser futura.");
+  });
+});
+
+describe("gastos e outras receitas", () => {
+  const G = "77777777-7777-4777-8777-777777777777";
+  const COD = "88888888-8888-4888-8888-888888888888";
+
+  it("lancamentos e categorias_gasto usam RPCs de leitura via GET", async () => {
+    db._rpcResults.mcp_lancamentos = { data: { quantidade: 1, itens: [{ id: G }] }, error: null };
+    db._rpcResults.mcp_categorias_gasto = { data: ["TRANSPORTE"], error: null };
+    expect(await lancamentos(db, { tipo: "gasto", situacao: "atrasados", de: "2025-09-01", ate: "2026-10-01" })).toMatchObject({ quantidade: 1 });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_lancamentos", { p_tipo: "gasto", p_de: "2025-09-01", p_ate: "2026-10-01", p_situacao: "atrasados" }, { get: true });
+    expect(await categoriasGasto(db)).toEqual({ quantidade: 1, categorias: ["TRANSPORTE"] });
+    expect(db.from).not.toHaveBeenCalled();
+  });
+
+  it("preparar_baixa_lancamentos: POST, link no lugar do código", async () => {
+    db._rpcResults.mcp_baixa_lancamentos_preparar = { data: { codigo_confirmacao: COD, quantidade: 1, total: 50, lancamentos: [] }, error: null };
+    const r = await prepararBaixaLancamentos(db, { tipo: "gasto", ids: [G] });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_baixa_lancamentos_preparar", { p_tipo: "gasto", p_ids: [G], p_pago_em: null });
+    expect(r).toMatchObject({ link_confirmacao: `https://fixdash.com.br/mcp/confirmar/${COD}`, quantidade: 1 });
+    expect(r).not.toHaveProperty("codigo_confirmacao");
+    expect(String(r.proximo_passo)).toMatch(/NADA FOI ALTERADO/);
+  });
+
+  it("preparar_lancamento: POST com todos os campos; link no lugar do código", async () => {
+    db._rpcResults.mcp_lancamento_preparar = { data: { codigo_confirmacao: COD, descricao: "Uber", valor: 37.5, avisos: [] }, error: null };
+    const r = await prepararLancamento(db, { tipo: "gasto", descricao: "Uber", valor: 37.5, vencimento: "2026-12-17", categoria: "transporte", centro_custo: "PF" });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_lancamento_preparar", {
+      p_tipo: "gasto", p_descricao: "Uber", p_valor: 37.5, p_vencimento: "2026-12-17",
+      p_categoria: "transporte", p_centro_custo: "PF", p_pago_em: null,
+    });
+    expect(r).toMatchObject({ link_confirmacao: `https://fixdash.com.br/mcp/confirmar/${COD}` });
+    expect(String(r.proximo_passo)).toMatch(/NADA FOI LANÇADO/);
+  });
+
+  it("recusa parâmetros inválidos antes do banco", async () => {
+    await expect(lancamentos(db, { tipo: "despesa" } as never)).rejects.toThrow();
+    await expect(prepararBaixaLancamentos(db, { tipo: "gasto", ids: [] })).rejects.toThrow();
+    await expect(prepararLancamento(db, { tipo: "gasto", descricao: "x", valor: 0, vencimento: "2026-12-17" })).rejects.toThrow();
+    await expect(prepararLancamento(db, { tipo: "gasto", descricao: "", valor: 1, vencimento: "2026-12-17" })).rejects.toThrow();
+    await expect(prepararLancamento(db, { tipo: "gasto", descricao: "x", valor: 1, vencimento: "2026-12-17", centro_custo: "XX" } as never)).rejects.toThrow();
+    await expect(prepararLancamento(db, { tipo: "gasto", descricao: "x", valor: 2_000_000, vencimento: "2026-12-17" })).rejects.toThrow();
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it("mensagem MCP do banco (ex.: categoria inexistente) chega ao usuário", async () => {
+    db._rpcResults.mcp_lancamento_preparar = { data: null, error: { code: "P0001", message: 'MCP: categoria "X" não existe. Use uma das categorias de gasto cadastradas.' } };
+    await expect(prepararLancamento(db, { tipo: "gasto", descricao: "x", valor: 1, vencimento: "2026-12-17", categoria: "X" })).rejects.toThrow(/categoria "X" não existe/);
   });
 });

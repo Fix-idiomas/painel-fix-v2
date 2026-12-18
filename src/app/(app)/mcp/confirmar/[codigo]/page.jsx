@@ -1,7 +1,8 @@
 "use client";
 
 // Confirmação, no site, de um pedido PREPARADO pelo MCP (assistente de IA):
-// baixa de mensalidades ou registro de aula. A IA não consegue confirmar: o
+// baixa de mensalidades, registro de aula, baixa de gastos/outras receitas ou
+// novo gasto/outra receita. A IA não consegue confirmar: o
 // banco só aceita a confirmação vinda da sessão do site. Link: /mcp/confirmar/<código>.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -26,10 +27,32 @@ function fmtHoras(h) {
 }
 const STATUS_PT = { pending: "pendente", paid: "paga", canceled: "cancelada" };
 
-const TITULO = {
-  baixa_mensalidades: "Confirmar baixa de mensalidades",
-  registro_aula: "Confirmar registro de aula",
+const TIPO_PT = { gasto: "gasto", outra_receita: "outra receita" };
+const TIPO_PLURAL = { gasto: "gastos", outra_receita: "outras receitas" };
+
+function titulo(resumo) {
+  switch (resumo?.acao) {
+    case "baixa_mensalidades":
+      return "Confirmar baixa de mensalidades";
+    case "registro_aula":
+      return "Confirmar registro de aula";
+    case "baixa_lancamentos":
+      return `Confirmar baixa de ${TIPO_PLURAL[resumo.tipo] || "lançamentos"}`;
+    case "novo_lancamento":
+      return `Confirmar novo ${resumo.tipo === "gasto" ? "gasto" : "lançamento de outra receita"}`;
+    default:
+      return "Confirmar pedido do assistente";
+  }
+}
+
+const VOLTAR = {
+  baixa_mensalidades: "/financeiro/mensalidades",
+  registro_aula: "/turmas",
 };
+function voltarPara(resumo) {
+  if (VOLTAR[resumo?.acao]) return VOLTAR[resumo.acao];
+  return resumo?.tipo === "outra_receita" ? "/financeiro/outras-receitas" : "/financeiro/gastos";
+}
 
 // ─── Baixa de mensalidades ───────────────────────────────────────
 function ResumoBaixa({ resumo }) {
@@ -177,6 +200,149 @@ function ResultadoAula({ r }) {
   );
 }
 
+// ─── Baixa de gastos / outras receitas ───────────────────────────
+function ResumoBaixaLancamentos({ resumo }) {
+  const itens = resumo.lancamentos || [];
+  const pendentes = itens.filter((m) => m.status === "pending");
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-[var(--p-text-muted)]">
+            <tr>
+              <th className="py-2 pr-3 font-medium">Descrição</th>
+              <th className="py-2 pr-3 font-medium">Vencimento</th>
+              <th className="py-2 pr-3 text-right font-medium">Valor</th>
+              <th className="py-2 font-medium">Situação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {itens.map((m) => (
+              <tr key={m.id} className="border-t border-[var(--p-border)]">
+                <td className="py-2 pr-3">
+                  <div className="font-medium">{m.descricao || "(sem título)"}</div>
+                  <div className="text-xs text-[var(--p-text-muted)]">
+                    {[m.categoria, m.centro_custo].filter(Boolean).join(" · ")}
+                  </div>
+                </td>
+                <td className="py-2 pr-3">{fmtBRDate(m.vencimento)}</td>
+                <td className="py-2 pr-3 text-right">{money(m.valor)}</td>
+                <td className="py-2">{STATUS_PT[m.status] || m.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="text-sm">
+        <div>
+          Data do pagamento: <strong>{fmtBRDate(resumo.pago_em)}</strong>
+        </div>
+        <div>
+          Total a dar baixa: <strong>{money(resumo.total_pendente)}</strong> ({pendentes.length}{" "}
+          {pendentes.length === 1 ? "pendente" : "pendentes"})
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ResultadoBaixaLancamentos({ r }) {
+  return (
+    <>
+      <p className="flex items-center gap-2 font-semibold text-[var(--p-success)]">
+        <CheckCircle2 className="h-5 w-5" />
+        Baixa feita em {r.baixados} {r.baixados === 1 ? TIPO_PT[r.tipo] : TIPO_PLURAL[r.tipo]} · {money(r.total)} ·
+        pago em {fmtBRDate(r.pago_em)}
+      </p>
+      {r.ignorados?.length > 0 && (
+        <p className="text-sm text-[var(--p-text-muted)]">
+          Ignorados (deixaram de estar pendentes): {r.ignorados.map((i) => i.descricao || i.id).join(", ")}
+        </p>
+      )}
+    </>
+  );
+}
+
+// ─── Novo gasto / outra receita ──────────────────────────────────
+function ResumoNovoLancamento({ resumo }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+      <div className="col-span-2">
+        <dt className="text-[var(--p-text-muted)]">Descrição</dt>
+        <dd className="font-medium">{resumo.descricao}</dd>
+      </div>
+      <div>
+        <dt className="text-[var(--p-text-muted)]">Valor</dt>
+        <dd className="text-lg font-semibold">{money(resumo.valor)}</dd>
+      </div>
+      <div>
+        <dt className="text-[var(--p-text-muted)]">Vencimento</dt>
+        <dd className="font-medium">
+          {fmtBRDate(resumo.vencimento)} <span className="text-xs text-[var(--p-text-muted)]">(competência {resumo.competencia})</span>
+        </dd>
+      </div>
+      <div>
+        <dt className="text-[var(--p-text-muted)]">Categoria</dt>
+        <dd className="font-medium">{resumo.categoria || "—"}</dd>
+      </div>
+      <div>
+        <dt className="text-[var(--p-text-muted)]">Centro de custo</dt>
+        <dd className="font-medium">{resumo.centro_custo}</dd>
+      </div>
+      <div className="col-span-2">
+        <dt className="text-[var(--p-text-muted)]">Situação ao lançar</dt>
+        <dd className="font-medium">
+          {resumo.pago_em ? `já pago em ${fmtBRDate(resumo.pago_em)}` : "pendente"}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+function ResultadoNovoLancamento({ r }) {
+  return (
+    <p className="flex items-center gap-2 font-semibold text-[var(--p-success)]">
+      <CheckCircle2 className="h-5 w-5" />
+      {r.tipo === "gasto" ? "Gasto lançado" : "Outra receita lançada"} · {r.descricao} · {money(r.valor)} · venc.{" "}
+      {fmtBRDate(r.vencimento)}
+      {r.pago_em ? ` · pago em ${fmtBRDate(r.pago_em)}` : ""}
+    </p>
+  );
+}
+
+function Resumo({ resumo }) {
+  switch (resumo.acao) {
+    case "registro_aula":
+      return <ResumoAula resumo={resumo} />;
+    case "baixa_lancamentos":
+      return <ResumoBaixaLancamentos resumo={resumo} />;
+    case "novo_lancamento":
+      return <ResumoNovoLancamento resumo={resumo} />;
+    default:
+      return <ResumoBaixa resumo={resumo} />;
+  }
+}
+
+function Resultado({ r }) {
+  switch (r.acao) {
+    case "registro_aula":
+      return <ResultadoAula r={r} />;
+    case "baixa_lancamentos":
+      return <ResultadoBaixaLancamentos r={r} />;
+    case "novo_lancamento":
+      return <ResultadoNovoLancamento r={r} />;
+    default:
+      return <ResultadoBaixa r={r} />;
+  }
+}
+
+function temO_QueConfirmar(resumo) {
+  if (!resumo) return false;
+  if (resumo.acao === "baixa_mensalidades") return podeConfirmarBaixa(resumo);
+  if (resumo.acao === "baixa_lancamentos") return (resumo.lancamentos || []).some((m) => m.status === "pending");
+  return true;
+}
+
 // ─── Página ──────────────────────────────────────────────────────
 export default function ConfirmarPedidoMcpPage() {
   const { codigo } = useParams();
@@ -216,14 +382,13 @@ export default function ConfirmarPedidoMcpPage() {
   }
 
   const acao = resumo?.acao;
-  const temItens = acao === "baixa_mensalidades" ? !!resumo && podeConfirmarBaixa(resumo) : acao === "registro_aula";
-  const podeConfirmar = resumo?.estado === "pendente" && temItens && !resultado;
-  const voltar = acao === "registro_aula" ? "/turmas" : "/financeiro/mensalidades";
+  const podeConfirmar = resumo?.estado === "pendente" && temO_QueConfirmar(resumo) && !resultado;
+  const voltar = voltarPara(resumo);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{TITULO[acao] || "Confirmar pedido do assistente"}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{titulo(resumo)}</h1>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-[var(--p-text-muted)]">
           <ShieldCheck className="h-4 w-4" />
           Pedido preparado pelo assistente de IA. Nada foi alterado até você confirmar aqui.
@@ -245,7 +410,12 @@ export default function ConfirmarPedidoMcpPage() {
 
       {resultado && (
         <div className="p-card space-y-3 p-5">
-          {resultado.acao === "registro_aula" ? <ResultadoAula r={resultado} /> : <ResultadoBaixa r={resultado} />}
+          <Resultado r={resultado} />
+          {(resultado.acao === "baixa_lancamentos" || resultado.acao === "novo_lancamento") && (
+            <Link href={voltar} className="p-btn p-btn-ghost inline-flex">
+              {resultado.tipo === "outra_receita" ? "Ver outras receitas" : "Ver gastos"}
+            </Link>
+          )}
         </div>
       )}
 
@@ -277,7 +447,7 @@ export default function ConfirmarPedidoMcpPage() {
             </p>
           ))}
 
-          {acao === "registro_aula" ? <ResumoAula resumo={resumo} /> : <ResumoBaixa resumo={resumo} />}
+          <Resumo resumo={resumo} />
 
           <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--p-border)] pt-4">
             <Link href={voltar} className="p-btn p-btn-ghost">
@@ -285,7 +455,7 @@ export default function ConfirmarPedidoMcpPage() {
             </Link>
             <button className="p-btn p-btn-primary" onClick={confirmar} disabled={!podeConfirmar || enviando}>
               {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-              <span>{acao === "registro_aula" ? "Confirmar registro" : "Confirmar baixa"}</span>
+              <span>{acao === "registro_aula" ? "Confirmar registro" : acao === "novo_lancamento" ? "Confirmar lançamento" : "Confirmar baixa"}</span>
             </button>
           </div>
         </div>
