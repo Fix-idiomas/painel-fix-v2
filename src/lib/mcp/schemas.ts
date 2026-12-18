@@ -103,3 +103,49 @@ export const prepararRegistroAulaInput = z.strictObject({
 
 export type AulasDaTurmaArgs = z.infer<typeof aulasDaTurmaInput>;
 export type PrepararRegistroAulaArgs = z.infer<typeof prepararRegistroAulaInput>;
+
+// ---- Gastos e outras receitas ----
+
+const tipoLancamentoSchema = z
+  .enum(["gasto", "outra_receita"])
+  .describe('"gasto" (conta a pagar) ou "outra_receita" (receita que não é mensalidade).');
+
+export const lancamentosInput = z.strictObject({
+  tipo: tipoLancamentoSchema,
+  de: dataSchema.optional().describe("Vencimento a partir de (AAAA-MM-DD). Padrão: 1º dia do mês atual."),
+  ate: dataSchema.optional().describe("Vencimento até (AAAA-MM-DD). Padrão: fim do mês de 'de'. Máximo 400 dias."),
+  situacao: z
+    .enum(["todos", "pendentes", "atrasados", "pagos"])
+    .optional()
+    .describe("Filtro: todos (padrão), pendentes, atrasados ou pagos. Cancelados nunca aparecem."),
+});
+
+export const categoriasGastoInput = z.strictObject({});
+
+export const prepararBaixaLancamentosInput = z.strictObject({
+  tipo: tipoLancamentoSchema,
+  ids: z.array(z.uuid()).min(1).max(50).describe("Ids dos lançamentos (de 'lancamentos' ou contas_do_dia). Máximo 50."),
+  pago_em: dataSchema
+    .optional()
+    .describe("Data do pagamento (AAAA-MM-DD). Se omitida, hoje (fuso de São Paulo). Não pode ser futura."),
+});
+
+export const prepararLancamentoInput = z.strictObject({
+  tipo: tipoLancamentoSchema,
+  descricao: z.string().min(1).max(200).describe("Descrição do lançamento (ex.: 'Conta de luz')."),
+  valor: z.number().gt(0).max(1_000_000).describe("Valor em reais (ex.: 150.9)."),
+  vencimento: dataSchema.describe("Vencimento (AAAA-MM-DD). A competência é o mês do vencimento."),
+  categoria: z
+    .string()
+    .max(60)
+    .optional()
+    .describe("Gasto: uma das categorias de categorias_gasto (ou omita). Outra receita: texto livre."),
+  centro_custo: z.enum(["PJ", "PF"]).optional().describe("Só para gasto: PJ (padrão) ou PF."),
+  pago_em: dataSchema
+    .optional()
+    .describe("Se já foi pago/recebido, a data (AAAA-MM-DD; não futura). Omita para lançar como pendente."),
+});
+
+export type LancamentosArgs = z.infer<typeof lancamentosInput>;
+export type PrepararBaixaLancamentosArgs = z.infer<typeof prepararBaixaLancamentosInput>;
+export type PrepararLancamentoArgs = z.infer<typeof prepararLancamentoInput>;

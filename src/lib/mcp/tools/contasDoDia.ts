@@ -5,9 +5,9 @@ import { check, dataPagamento, money, statusPt, agregar } from "../format";
 import { contasDoDiaInput, resolveMonth, type ContasDoDiaArgs } from "../schemas";
 import { avisoGastosNaoGerados, type Db } from "./common";
 
-type ExpenseRow = { title_snapshot: string | null; category: string | null; cost_center: string | null; amount: number; status: string; due_date: string; paid_at: string | null };
+type ExpenseRow = { id?: string; title_snapshot: string | null; category: string | null; cost_center: string | null; amount: number; status: string; due_date: string; paid_at: string | null };
 type PaymentRow = { id?: string; student_name_snapshot: string | null; payer_name_snapshot: string | null; amount: number; status: string; due_date: string; paid_at: string | null };
-type RevenueRow = { title: string | null; category: string | null; amount: number; status: string; due_date: string; paid_at: string | null };
+type RevenueRow = { id?: string; title: string | null; category: string | null; amount: number; status: string; due_date: string; paid_at: string | null };
 type ContasRpc = {
   gastos: ExpenseRow[];
   mensalidades: PaymentRow[];
@@ -42,6 +42,7 @@ export async function contasDoDia(db: Db, rawArgs: ContasDoDiaArgs, today: strin
       total_pendente: aPagar.pendente,
       // A tabela de gastos não tem "favorecido": descrição + categoria identificam a conta.
       itens: gastos.map((g) => ({
+        id: g.id ?? null,
         descricao: g.title_snapshot ?? "(sem título)",
         categoria: g.category ?? null,
         centro_de_custo: g.cost_center ?? null,
@@ -64,6 +65,7 @@ export async function contasDoDia(db: Db, rawArgs: ContasDoDiaArgs, today: strin
         pago_em: dataPagamento(p.paid_at),
       })),
       outras_receitas: receitas.map((r) => ({
+        id: r.id ?? null,
         descricao: r.title ?? "(sem título)",
         categoria: r.category ?? null,
         valor: money(r.amount),

@@ -16,6 +16,10 @@ import {
   turmasInput,
   aulasDaTurmaInput,
   prepararRegistroAulaInput,
+  lancamentosInput,
+  categoriasGastoInput,
+  prepararBaixaLancamentosInput,
+  prepararLancamentoInput,
 } from "./schemas";
 import { contasDoDia } from "./tools/contasDoDia";
 import { resumoDoMes } from "./tools/resumoDoMes";
@@ -23,6 +27,7 @@ import { mensalidadesDoMes } from "./tools/mensalidadesDoMes";
 import { alunosAtivos } from "./tools/alunosAtivos";
 import { prepararBaixaMensalidades } from "./tools/baixaMensalidades";
 import { turmas, aulasDaTurma, prepararRegistroAula } from "./tools/aulas";
+import { lancamentos, categoriasGasto, prepararBaixaLancamentos, prepararLancamento } from "./tools/lancamentos";
 import type { Db } from "./tools/common";
 
 export type ToolDef = {
@@ -103,6 +108,26 @@ export const READ_TOOLS: ToolDef[] = [
     inputSchema: aulasDaTurmaInput,
     run: (db, args) => aulasDaTurma(db, args),
   },
+  {
+    name: "lancamentos",
+    kind: "read",
+    title: "Gastos ou outras receitas por período",
+    description:
+      "Lista gastos (contas a pagar) ou outras receitas por período de vencimento, com id, descrição, categoria, " +
+      "centro de custo, valor, vencimento, situação (pendente, atrasado, pago) e data do pagamento. Filtre por " +
+      "situação (ex.: 'atrasados' para contas vencidas). Período máximo 400 dias; até 300 itens. Use os ids em " +
+      "preparar_baixa_lancamentos.",
+    inputSchema: lancamentosInput,
+    run: (db, args) => lancamentos(db, args),
+  },
+  {
+    name: "categorias_gasto",
+    kind: "read",
+    title: "Categorias de gasto",
+    description: "Categorias de gasto cadastradas e ativas (use uma delas ao lançar um gasto).",
+    inputSchema: categoriasGastoInput,
+    run: (db) => categoriasGasto(db),
+  },
 ];
 
 export const WRITE_TOOLS: ToolDef[] = [
@@ -132,5 +157,29 @@ export const WRITE_TOOLS: ToolDef[] = [
       "(ex.: já existe aula da turma no mesmo dia). Aula registrada entra no repasse ao professor.",
     inputSchema: prepararRegistroAulaInput,
     run: (db, args) => prepararRegistroAula(db, args),
+  },
+  {
+    name: "preparar_baixa_lancamentos",
+    kind: "write",
+    title: "Preparar baixa de gastos ou outras receitas",
+    description:
+      "Prepara a baixa (marcar como pago/recebido) de gastos ou de outras receitas, pelos ids de 'lancamentos' ou " +
+      "contas_do_dia. NÃO altera nada: devolve um resumo e um link_confirmacao. A baixa só acontece quando o USUÁRIO " +
+      "abre o link, logado no fixdash, e clica em Confirmar (vale 15 minutos) — você não consegue confirmar por ele. " +
+      "Só pendentes entram; máximo 50 por vez; um tipo por vez.",
+    inputSchema: prepararBaixaLancamentosInput,
+    run: (db, args) => prepararBaixaLancamentos(db, args),
+  },
+  {
+    name: "preparar_lancamento",
+    kind: "write",
+    title: "Preparar novo gasto ou outra receita",
+    description:
+      "Prepara um NOVO lançamento: gasto (conta a pagar; categoria de categorias_gasto, centro PJ ou PF) ou outra " +
+      "receita (categoria livre). Pode já vir pago (pago_em). NÃO grava nada: devolve um resumo e um " +
+      "link_confirmacao; só é lançado quando o USUÁRIO abre o link, logado no fixdash, e clica em Confirmar (vale 15 " +
+      "minutos). Leia 'avisos' (ex.: lançamento igual já existe).",
+    inputSchema: prepararLancamentoInput,
+    run: (db, args) => prepararLancamento(db, args),
   },
 ];
