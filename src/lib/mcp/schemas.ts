@@ -165,3 +165,32 @@ export const repasseProfessoresInput = z.strictObject(mesAnoShape);
 export const pendenciasCadastroInput = z.strictObject({});
 
 export type FichaAlunoArgs = z.infer<typeof fichaAlunoInput>;
+
+// ---- Turmas: grade e troca de turma (escrita; só preparam) ----
+
+export const prepararGradeTurmaInput = z.strictObject({
+  turma_id: z.uuid().describe("Id da turma (campo 'id' de turmas)."),
+  grade: z
+    .array(
+      z.strictObject({
+        dia_semana: z.number().int().min(0).max(6).describe("Dia da semana: 0=domingo, 1=segunda … 6=sábado."),
+        hora: horaSchema.describe("Horário de início (HH:MM)."),
+        duracao_horas: z.number().gt(0).max(8).describe("Duração em horas (ex.: 0.5, 1, 1.5)."),
+      })
+    )
+    .min(1)
+    .max(7)
+    .describe("A grade COMPLETA nova da turma (substitui a atual). Inclua também os horários que não mudam."),
+});
+
+export const prepararTrocaTurmaInput = z.strictObject({
+  aluno_id: z.uuid().describe("Id do aluno (de turmas → alunos, ou de ficha_aluno)."),
+  turma_destino_id: z.uuid().describe("Id da turma em que o aluno vai ENTRAR."),
+  turma_origem_id: z
+    .uuid()
+    .optional()
+    .describe("Id da turma de que o aluno vai SAIR. Se omitido, o aluno só é incluído e continua nas turmas atuais."),
+});
+
+export type PrepararGradeTurmaArgs = z.infer<typeof prepararGradeTurmaInput>;
+export type PrepararTrocaTurmaArgs = z.infer<typeof prepararTrocaTurmaInput>;

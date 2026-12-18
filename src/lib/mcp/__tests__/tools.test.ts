@@ -8,6 +8,7 @@ import { prepararBaixaMensalidades } from "../tools/baixaMensalidades";
 import { turmas, aulasDaTurma, prepararRegistroAula } from "../tools/aulas";
 import { lancamentos, categoriasGasto, prepararBaixaLancamentos, prepararLancamento } from "../tools/lancamentos";
 import { fichaAluno, repasseProfessores, pendenciasCadastro } from "../tools/administrativo";
+import { prepararGradeTurma, prepararTrocaTurma } from "../tools/turmasEscrita";
 import { AvisoError } from "../format";
 import { contasDoDiaInput, resumoDoMesInput, alunosAtivosInput, resolveMonth } from "../schemas";
 
@@ -300,6 +301,32 @@ describe("gastos e outras receitas", () => {
     await expect(prepararLancamento(db, { tipo: "gasto", descricao: "x", valor: 1, vencimento: "2026-12-17", centro_custo: "XX" } as never)).rejects.toThrow();
     await expect(prepararLancamento(db, { tipo: "gasto", descricao: "x", valor: 2_000_000, vencimento: "2026-12-17" })).rejects.toThrow();
     expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it("preparar_grade_turma: POST, link no lugar do código, valida a grade antes do banco", async () => {
+    db._rpcResults.mcp_grade_turma_preparar = { data: { codigo_confirmacao: COD, turma: "KENNER", avisos: [] }, error: null };
+    const grade = [{ dia_semana: 4, hora: "14:00", duracao_horas: 1 }];
+    const r = await prepararGradeTurma(db, { turma_id: G, grade });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_grade_turma_preparar", { p_turma: G, p_grade: grade });
+    expect(r).toMatchObject({ link_confirmacao: `https://fixdash.com.br/mcp/confirmar/${COD}`, turma: "KENNER" });
+    expect(r).not.toHaveProperty("codigo_confirmacao");
+    expect(String(r.proximo_passo)).toMatch(/NADA FOI ALTERADO/);
+    db.rpc.mockClear();
+    await expect(prepararGradeTurma(db, { turma_id: G, grade: [] })).rejects.toThrow();
+    await expect(prepararGradeTurma(db, { turma_id: G, grade: [{ dia_semana: 7, hora: "14:00", duracao_horas: 1 }] })).rejects.toThrow();
+    await expect(prepararGradeTurma(db, { turma_id: G, grade: [{ dia_semana: 1, hora: "25:00", duracao_horas: 1 }] })).rejects.toThrow();
+    await expect(prepararGradeTurma(db, { turma_id: G, grade: [{ dia_semana: 1, hora: "10:00", duracao_horas: 0 }] })).rejects.toThrow();
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it("preparar_troca_turma: origem opcional vira null; aviso do banco chega ao usuário", async () => {
+    db._rpcResults.mcp_troca_turma_preparar = { data: { codigo_confirmacao: COD, aluno: "Fulano" }, error: null };
+    const r = await prepararTrocaTurma(db, { aluno_id: G, turma_destino_id: COD });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_troca_turma_preparar", { p_aluno: G, p_turma_destino: COD, p_turma_origem: null });
+    expect(r).toMatchObject({ link_confirmacao: `https://fixdash.com.br/mcp/confirmar/${COD}` });
+    db._rpcResults.mcp_troca_turma_preparar = { data: null, error: { code: "P0001", message: "MCP: o aluno já está na turma de destino." } };
+    await expect(prepararTrocaTurma(db, { aluno_id: G, turma_destino_id: COD, turma_origem_id: G })).rejects.toThrow(/já está na turma de destino/);
+    await expect(prepararTrocaTurma(db, { aluno_id: "x" } as never)).rejects.toThrow();
   });
 
   it("leituras administrativas usam RPCs de leitura via GET", async () => {

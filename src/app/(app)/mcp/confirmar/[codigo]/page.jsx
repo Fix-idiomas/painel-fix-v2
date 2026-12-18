@@ -1,8 +1,9 @@
 "use client";
 
 // Confirmação, no site, de um pedido PREPARADO pelo MCP (assistente de IA):
-// baixa de mensalidades, registro de aula, baixa de gastos/outras receitas ou
-// novo gasto/outra receita. A IA não consegue confirmar: o
+// baixa de mensalidades, registro de aula, baixa de gastos/outras receitas,
+// novo gasto/outra receita, mudança de grade da turma ou troca de turma do
+// aluno. A IA não consegue confirmar: o
 // banco só aceita a confirmação vinda da sessão do site. Link: /mcp/confirmar/<código>.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -40,6 +41,10 @@ function titulo(resumo) {
       return `Confirmar baixa de ${TIPO_PLURAL[resumo.tipo] || "lançamentos"}`;
     case "novo_lancamento":
       return `Confirmar novo ${resumo.tipo === "gasto" ? "gasto" : "lançamento de outra receita"}`;
+    case "grade_turma":
+      return "Confirmar mudança de horário da turma";
+    case "troca_turma":
+      return "Confirmar troca de turma";
     default:
       return "Confirmar pedido do assistente";
   }
@@ -48,6 +53,8 @@ function titulo(resumo) {
 const VOLTAR = {
   baixa_mensalidades: "/financeiro/mensalidades",
   registro_aula: "/turmas",
+  grade_turma: "/turmas",
+  troca_turma: "/turmas",
 };
 function voltarPara(resumo) {
   if (VOLTAR[resumo?.acao]) return VOLTAR[resumo.acao];
@@ -310,6 +317,123 @@ function ResultadoNovoLancamento({ r }) {
   );
 }
 
+// ─── Grade da turma / troca de turma ─────────────────────────────
+function Grade({ grade }) {
+  if (!grade?.length) return <span className="text-[var(--p-text-muted)]">sem horário</span>;
+  return (
+    <ul className="space-y-0.5">
+      {grade.map((g) => (
+        <li key={`${g.dia_semana}-${g.hora}`}>
+          {g.dia} · {g.hora} · {fmtHoras(g.duracao_horas)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ResumoGradeTurma({ resumo }) {
+  return (
+    <>
+      <div className="text-sm">
+        <div className="font-medium">{resumo.turma}</div>
+        {resumo.professor && <div className="text-xs text-[var(--p-text-muted)]">Prof. {resumo.professor}</div>}
+        {resumo.alunos?.length > 0 && (
+          <div className="text-xs text-[var(--p-text-muted)]">Alunos: {resumo.alunos.join(", ")}</div>
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+        <div className="rounded-md border border-[var(--p-border)] p-3">
+          <div className="mb-1 text-[var(--p-text-muted)]">Horário atual</div>
+          <Grade grade={resumo.grade_antes} />
+        </div>
+        <div className="rounded-md border border-[var(--p-primary)] p-3">
+          <div className="mb-1 text-[var(--p-text-muted)]">Novo horário</div>
+          <div className="font-medium">
+            <Grade grade={resumo.grade_depois} />
+          </div>
+        </div>
+      </div>
+      <p className="text-xs text-[var(--p-text-muted)]">Aulas já registradas não mudam. A agenda passa a usar o novo horário.</p>
+    </>
+  );
+}
+
+function ResultadoGradeTurma({ r }) {
+  return (
+    <>
+      <p className="flex items-center gap-2 font-semibold text-[var(--p-success)]">
+        <CheckCircle2 className="h-5 w-5" />
+        Horário da turma {r.turma} atualizado
+      </p>
+      <div className="text-sm">
+        <Grade grade={r.grade} />
+      </div>
+      <Link href="/turmas" className="p-btn p-btn-ghost inline-flex">
+        Ver turmas
+      </Link>
+    </>
+  );
+}
+
+function CartaoTurma({ rotulo, t, destaque }) {
+  return (
+    <div className={`rounded-md border p-3 ${destaque ? "border-[var(--p-primary)]" : "border-[var(--p-border)]"}`}>
+      <div className="mb-1 text-[var(--p-text-muted)]">{rotulo}</div>
+      {t ? (
+        <>
+          <div className="font-medium">{t.turma}</div>
+          {t.professor && <div className="text-xs text-[var(--p-text-muted)]">Prof. {t.professor}</div>}
+          <div className="mt-1 text-xs">
+            <Grade grade={t.grade} />
+          </div>
+        </>
+      ) : (
+        <div className="text-[var(--p-text-muted)]">não sai de nenhuma turma</div>
+      )}
+    </div>
+  );
+}
+
+function ResumoTrocaTurma({ resumo }) {
+  const entra = resumo.entra_em;
+  return (
+    <>
+      <div className="text-sm">
+        Aluno: <strong>{resumo.aluno}</strong>
+      </div>
+      <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+        <CartaoTurma rotulo="Sai de" t={resumo.sai_de} />
+        <CartaoTurma rotulo="Entra em" t={entra} destaque />
+      </div>
+      <div className="text-sm">
+        {entra?.capacidade != null && (
+          <div className="text-xs text-[var(--p-text-muted)]">
+            {entra.turma}: {entra.alunos_ativos} de {entra.capacidade} vagas ocupadas hoje.
+          </div>
+        )}
+        <div className="mt-1">
+          Turmas do aluno depois da troca: <strong>{(resumo.turmas_depois || []).join(", ") || "—"}</strong>
+        </div>
+      </div>
+      <p className="text-xs text-[var(--p-text-muted)]">Presenças já registradas e mensalidades não mudam.</p>
+    </>
+  );
+}
+
+function ResultadoTrocaTurma({ r }) {
+  return (
+    <>
+      <p className="flex items-center gap-2 font-semibold text-[var(--p-success)]">
+        <CheckCircle2 className="h-5 w-5" />
+        {r.aluno} {r.saiu_de ? `saiu de ${r.saiu_de} e ` : ""}entrou em {r.entrou_em}
+      </p>
+      <Link href="/turmas" className="p-btn p-btn-ghost inline-flex">
+        Ver turmas
+      </Link>
+    </>
+  );
+}
+
 function Resumo({ resumo }) {
   switch (resumo.acao) {
     case "registro_aula":
@@ -318,6 +442,10 @@ function Resumo({ resumo }) {
       return <ResumoBaixaLancamentos resumo={resumo} />;
     case "novo_lancamento":
       return <ResumoNovoLancamento resumo={resumo} />;
+    case "grade_turma":
+      return <ResumoGradeTurma resumo={resumo} />;
+    case "troca_turma":
+      return <ResumoTrocaTurma resumo={resumo} />;
     default:
       return <ResumoBaixa resumo={resumo} />;
   }
@@ -331,6 +459,10 @@ function Resultado({ r }) {
       return <ResultadoBaixaLancamentos r={r} />;
     case "novo_lancamento":
       return <ResultadoNovoLancamento r={r} />;
+    case "grade_turma":
+      return <ResultadoGradeTurma r={r} />;
+    case "troca_turma":
+      return <ResultadoTrocaTurma r={r} />;
     default:
       return <ResultadoBaixa r={r} />;
   }
@@ -455,7 +587,13 @@ export default function ConfirmarPedidoMcpPage() {
             </Link>
             <button className="p-btn p-btn-primary" onClick={confirmar} disabled={!podeConfirmar || enviando}>
               {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-              <span>{acao === "registro_aula" ? "Confirmar registro" : acao === "novo_lancamento" ? "Confirmar lançamento" : "Confirmar baixa"}</span>
+              <span>{acao === "registro_aula"
+                  ? "Confirmar registro"
+                  : acao === "novo_lancamento"
+                    ? "Confirmar lançamento"
+                    : acao === "grade_turma" || acao === "troca_turma"
+                      ? "Confirmar mudança"
+                      : "Confirmar baixa"}</span>
             </button>
           </div>
         </div>

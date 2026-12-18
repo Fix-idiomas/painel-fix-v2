@@ -23,6 +23,8 @@ import {
   fichaAlunoInput,
   repasseProfessoresInput,
   pendenciasCadastroInput,
+  prepararGradeTurmaInput,
+  prepararTrocaTurmaInput,
 } from "./schemas";
 import { contasDoDia } from "./tools/contasDoDia";
 import { resumoDoMes } from "./tools/resumoDoMes";
@@ -32,6 +34,7 @@ import { prepararBaixaMensalidades } from "./tools/baixaMensalidades";
 import { turmas, aulasDaTurma, prepararRegistroAula } from "./tools/aulas";
 import { lancamentos, categoriasGasto, prepararBaixaLancamentos, prepararLancamento } from "./tools/lancamentos";
 import { fichaAluno, repasseProfessores, pendenciasCadastro } from "./tools/administrativo";
+import { prepararGradeTurma, prepararTrocaTurma } from "./tools/turmasEscrita";
 import type { Db } from "./tools/common";
 
 export type ToolDef = {
@@ -223,5 +226,31 @@ export const WRITE_TOOLS: ToolDef[] = [
       "minutos). Leia 'avisos' (ex.: lançamento igual já existe).",
     inputSchema: prepararLancamentoInput,
     run: (db, args) => prepararLancamento(db, args),
+  },
+  {
+    name: "preparar_grade_turma",
+    kind: "write",
+    title: "Preparar mudança de horário da turma",
+    description:
+      "Prepara a mudança da grade (dias da semana, horários e duração) de uma turma — para aula individual, é o " +
+      "horário do aluno. Envie a grade COMPLETA nova (substitui a atual; repita os horários que não mudam); veja a " +
+      "atual em 'turmas'. NÃO altera nada: devolve grade antes/depois, avisos (ex.: conflito com outra turma do " +
+      "professor ou dos alunos) e um link_confirmacao; só muda quando o USUÁRIO abre o link, logado no fixdash, e " +
+      "clica em Confirmar (vale 15 minutos). Aulas já registradas não mudam.",
+    inputSchema: prepararGradeTurmaInput,
+    run: (db, args) => prepararGradeTurma(db, args),
+  },
+  {
+    name: "preparar_troca_turma",
+    kind: "write",
+    title: "Preparar troca de turma do aluno",
+    description:
+      "Prepara a troca de turma de um aluno: sai da turma de origem (se informada) e entra na de destino. Sem " +
+      "origem, o aluno só é incluído e continua nas atuais. Ids em 'turmas' e 'ficha_aluno'. NÃO altera nada: " +
+      "devolve o resumo (turma de saída e de entrada com grade e professor, turmas depois da troca), avisos (turma " +
+      "lotada, conflito de horário, turma que fica sem alunos) e um link_confirmacao; só muda quando o USUÁRIO abre " +
+      "o link, logado no fixdash, e clica em Confirmar (vale 15 minutos). Presenças e mensalidades não mudam.",
+    inputSchema: prepararTrocaTurmaInput,
+    run: (db, args) => prepararTrocaTurma(db, args),
   },
 ];

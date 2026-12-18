@@ -34,6 +34,8 @@ escola. É um padrão aberto: nada aqui é exclusivo de uma plataforma.
 | `preparar_registro_aula` | `turma_id`, `data`, `hora`/`duracao_horas` (opcionais: vêm da grade), `conteudo` (até 2000), `presencas` [{`aluno_id`, `presente`, `observacao`}] (não informados = presentes) | **não registra nada**: resumo + `link_confirmacao`; avisa se a turma já tem aula no dia. Só dono ou professor da turma |
 | `preparar_baixa_lancamentos` | `tipo`, `ids` (1–50), `pago_em` | baixa de gastos ou outras receitas; mesmas regras da baixa de mensalidades |
 | `preparar_lancamento` | `tipo`, `descricao`, `valor` (>0, ≤ 1 milhão), `vencimento` (1 ano atrás a 2 à frente), `categoria` (gasto: da lista), `centro_custo` (gasto: PJ/PF), `pago_em` (opcional) | novo gasto ou outra receita; competência = mês do vencimento; aviso de duplicidade |
+| `preparar_grade_turma` | `turma_id`, `grade` (1–7 × `dia_semana` 0–6, `hora` HH:MM, `duracao_horas` ≤ 8) — grade COMPLETA nova | troca a grade (`turmas.meeting_rules`); avisos de conflito com outras turmas do professor/alunos; na confirmação, recusa se a grade mudou desde o preparo. Só dono/admin |
+| `preparar_troca_turma` | `aluno_id`, `turma_destino_id`, `turma_origem_id` (opcional; sem ela só inclui) | sai da origem e entra no destino (`turma_members`); recusa aluno inativo, já no destino ou fora da origem; avisos de turma lotada, conflito de horário e turma que fica vazia. Só dono/admin |
 
 A página `/mcp/confirmar/<código>` é única para todos os pedidos (funções genéricas
 `mcp_confirmacao_ver`/`_confirmar`, que despacham pela ação). Aula registrada entra no repasse
