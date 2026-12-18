@@ -85,13 +85,14 @@ describe("runTool", () => {
 });
 
 describe("registerTools", () => {
-  it("registra 11 de leitura (somente leitura) e 4 de escrita (não somente leitura); nenhuma confirma", () => {
+  it("registra 11 de leitura (somente leitura) e 6 de escrita (não somente leitura); nenhuma confirma", () => {
     const registerTool = vi.fn();
     registerTools({ registerTool }, deps());
     expect(registerTool.mock.calls.map((c) => c[0])).toEqual([
       "contas_do_dia", "resumo_do_mes", "mensalidades_do_mes", "alunos_ativos", "turmas", "aulas_da_turma",
       "lancamentos", "categorias_gasto", "ficha_aluno", "repasse_professores", "pendencias_cadastro",
       "preparar_baixa_mensalidades", "preparar_registro_aula", "preparar_baixa_lancamentos", "preparar_lancamento",
+      "preparar_grade_turma", "preparar_troca_turma",
     ]);
     expect(registerTool.mock.calls.some((c) => String(c[0]).startsWith("confirmar"))).toBe(false);
     for (const c of registerTool.mock.calls.slice(0, 11)) {
