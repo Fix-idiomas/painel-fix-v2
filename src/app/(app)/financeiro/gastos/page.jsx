@@ -521,6 +521,9 @@ export default function GastosPage() {
                           <span className={`p-chip ${cls}`}>
                             <Icon className="h-3 w-3" /> {label}
                           </span>
+                          {r.status === "paid" && r.paid_by_name && (
+                            <div className="mt-0.5 text-[11px] text-[var(--p-text-faint)]">por {r.paid_by_name}</div>
+                          )}
                         </td>
                         <td className="px-5 py-3 text-right font-semibold tabular-nums text-[var(--p-danger)]">
                           −{fmtBRL(r.amount)}
@@ -567,7 +570,10 @@ export default function GastosPage() {
                               {r.cost_center}
                             </span>
                           )}
-                          <span className={`p-chip ${cls}`}>
+                          <span
+                            className={`p-chip ${cls}`}
+                            title={r.status === "paid" && r.paid_by_name ? `Pago por ${r.paid_by_name}` : undefined}
+                          >
                             <Icon className="h-3 w-3" /> {label}
                           </span>
                         </div>
