@@ -21,6 +21,9 @@ escola. É um padrão aberto: nada aqui é exclusivo de uma plataforma.
 | `aulas_da_turma` | `turma_id`, `limite` (1–50, padrão 10) | últimas aulas: data/hora, duração, conteúdo, presentes e ausentes | — |
 | `lancamentos` | `tipo` (gasto \| outra_receita), `de`, `ate` (máx. 400 dias), `situacao` (todos, pendentes, atrasados, pagos) | gastos ou outras receitas com id, descrição, categoria, centro, valor, vencimento, situação, pago_em (até 300) | vencimento no período; cancelados fora |
 | `categorias_gasto` | — | categorias de gasto ativas | — |
+| `ficha_aluno` | `aluno` (nome, parte do nome ou id) | situação, mensalidade, pagador (só nome), turmas/professor, frequência 90 dias, mensalidades (12 meses para trás, 2 à frente) e total em aberto/atrasado. Vários com o nome → só `candidatos` (id, nome). **Sem** CPF, e-mail, endereço, nascimento, foto | RLS do usuário |
+| `repasse_professores` | `mes`, `ano` | repasse **estimado** por professor (aulas, horas, valor), total, professores sem aulas, avisos | período de pagamento que termina no mês (`fin_periodo_professores`); exige leitura do financeiro |
+| `pendencias_cadastro` | — | pendências por tipo (id e nome, até 50 por tipo): alunos ativos sem pagador/valor/dia/turma/mensalidade no mês/aula há 30 dias, inativos com mensalidade em aberto, pagadores sem e-mail, turmas sem professor ou alunos, professores sem valor-hora | só tipos com pendência |
 
 ### Escrita — o MCP prepara, o usuário confirma NO SITE
 

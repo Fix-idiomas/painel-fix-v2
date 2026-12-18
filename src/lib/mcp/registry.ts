@@ -20,6 +20,9 @@ import {
   categoriasGastoInput,
   prepararBaixaLancamentosInput,
   prepararLancamentoInput,
+  fichaAlunoInput,
+  repasseProfessoresInput,
+  pendenciasCadastroInput,
 } from "./schemas";
 import { contasDoDia } from "./tools/contasDoDia";
 import { resumoDoMes } from "./tools/resumoDoMes";
@@ -28,6 +31,7 @@ import { alunosAtivos } from "./tools/alunosAtivos";
 import { prepararBaixaMensalidades } from "./tools/baixaMensalidades";
 import { turmas, aulasDaTurma, prepararRegistroAula } from "./tools/aulas";
 import { lancamentos, categoriasGasto, prepararBaixaLancamentos, prepararLancamento } from "./tools/lancamentos";
+import { fichaAluno, repasseProfessores, pendenciasCadastro } from "./tools/administrativo";
 import type { Db } from "./tools/common";
 
 export type ToolDef = {
@@ -127,6 +131,44 @@ export const READ_TOOLS: ToolDef[] = [
     description: "Categorias de gasto cadastradas e ativas (use uma delas ao lançar um gasto).",
     inputSchema: categoriasGastoInput,
     run: (db) => categoriasGasto(db),
+  },
+  {
+    name: "ficha_aluno",
+    kind: "read",
+    title: "Ficha do aluno",
+    description:
+      "Ficha de UM aluno (ativo ou inativo), buscando por nome, parte do nome ou id: situação, valor e dia de " +
+      "vencimento da mensalidade, pagador, turmas e professor, frequência nos últimos 90 dias (aulas, presenças, " +
+      "faltas, última aula), mensalidades dos últimos 12 meses e próximos 2 (com id, situação e data do pagamento) " +
+      "e total em aberto/atrasado. Se vários alunos combinarem com o nome, volta só 'candidatos' (id e nome): " +
+      "pergunte qual é e chame de novo com o id. Não inclui CPF, e-mail, endereço nem data de nascimento.",
+    inputSchema: fichaAlunoInput,
+    run: (db, args) => fichaAluno(db, args),
+  },
+  {
+    name: "repasse_professores",
+    kind: "read",
+    title: "Repasse aos professores",
+    description:
+      "Repasse ESTIMADO a cada professor no período de pagamento que termina no mês (regra do dia de corte da " +
+      "escola): aulas, horas e valor (aulas registradas × valor-hora do professor). É estimativa, não pagamento " +
+      "lançado. Lista também professores ativos sem aulas no período. Leia 'avisos' (período em andamento, " +
+      "professor sem valor-hora).",
+    inputSchema: repasseProfessoresInput,
+    run: (db, args) => repasseProfessores(db, args),
+  },
+  {
+    name: "pendencias_cadastro",
+    kind: "read",
+    title: "Pendências de cadastro",
+    description:
+      "O que está faltando ou merece atenção nos cadastros, por tipo (só id e nome, até 50 por tipo): alunos ativos " +
+      "sem pagador, sem valor ou dia de vencimento da mensalidade, sem turma, sem mensalidade no mês atual ou sem " +
+      "aula há 30 dias; alunos inativos com mensalidade em aberto (inativar não cancela); pagadores de alunos " +
+      "ativos sem e-mail (não recebem cobrança); turmas sem professor ou sem alunos; professores ativos sem " +
+      "valor-hora. Só aparecem os tipos com pendência.",
+    inputSchema: pendenciasCadastroInput,
+    run: (db) => pendenciasCadastro(db),
   },
 ];
 

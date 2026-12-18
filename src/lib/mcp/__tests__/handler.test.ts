@@ -45,7 +45,7 @@ describe("handler MCP (protocolo)", () => {
     const tools = json.result.tools;
     expect(tools.map((t: { name: string }) => t.name)).toEqual([
       "contas_do_dia", "resumo_do_mes", "mensalidades_do_mes", "alunos_ativos", "turmas", "aulas_da_turma",
-      "lancamentos", "categorias_gasto",
+      "lancamentos", "categorias_gasto", "ficha_aluno", "repasse_professores", "pendencias_cadastro",
       "preparar_baixa_mensalidades", "preparar_registro_aula", "preparar_baixa_lancamentos", "preparar_lancamento",
     ]);
     for (const t of tools) {
