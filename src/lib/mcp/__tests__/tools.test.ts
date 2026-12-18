@@ -7,6 +7,7 @@ import { alunosAtivos } from "../tools/alunosAtivos";
 import { prepararBaixaMensalidades } from "../tools/baixaMensalidades";
 import { turmas, aulasDaTurma, prepararRegistroAula } from "../tools/aulas";
 import { lancamentos, categoriasGasto, prepararBaixaLancamentos, prepararLancamento } from "../tools/lancamentos";
+import { fichaAluno, repasseProfessores, pendenciasCadastro } from "../tools/administrativo";
 import { AvisoError } from "../format";
 import { contasDoDiaInput, resumoDoMesInput, alunosAtivosInput, resolveMonth } from "../schemas";
 
@@ -299,6 +300,31 @@ describe("gastos e outras receitas", () => {
     await expect(prepararLancamento(db, { tipo: "gasto", descricao: "x", valor: 1, vencimento: "2026-12-17", centro_custo: "XX" } as never)).rejects.toThrow();
     await expect(prepararLancamento(db, { tipo: "gasto", descricao: "x", valor: 2_000_000, vencimento: "2026-12-17" })).rejects.toThrow();
     expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it("leituras administrativas usam RPCs de leitura via GET", async () => {
+    db._rpcResults.mcp_ficha_aluno = { data: { id: G, nome: "Fulano" }, error: null };
+    db._rpcResults.mcp_repasse_professores = { data: { total_estimado: 45 }, error: null };
+    db._rpcResults.mcp_pendencias_cadastro = { data: { total_pendencias: 0, pendencias: {} }, error: null };
+    expect(await fichaAluno(db, { aluno: "  fulano " })).toEqual({ id: G, nome: "Fulano" });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_ficha_aluno", { p_aluno: "fulano" }, { get: true });
+    expect(await repasseProfessores(db, { mes: 11, ano: 2026 })).toEqual({ total_estimado: 45 });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_repasse_professores", { p_ano: 2026, p_mes: 11 }, { get: true });
+    await repasseProfessores(db);
+    expect(db.rpc).toHaveBeenCalledWith("mcp_repasse_professores", { p_ano: null, p_mes: null }, { get: true });
+    expect(await pendenciasCadastro(db)).toMatchObject({ total_pendencias: 0 });
+    expect(db.rpc).toHaveBeenCalledWith("mcp_pendencias_cadastro", {}, { get: true });
+    expect(db.from).not.toHaveBeenCalled();
+  });
+
+  it("leituras administrativas: valida antes do banco e repassa aviso do banco", async () => {
+    await expect(fichaAluno(db, { aluno: "a" })).rejects.toThrow();
+    await expect(fichaAluno(db, { aluno: "x", cpf: "1" } as never)).rejects.toThrow();
+    await expect(repasseProfessores(db, { mes: 13 })).rejects.toThrow();
+    await expect(pendenciasCadastro(db, { x: 1 } as never)).rejects.toThrow();
+    expect(db.rpc).not.toHaveBeenCalled();
+    db._rpcResults.mcp_ficha_aluno = { data: null, error: { code: "P0001", message: 'MCP: nenhum aluno encontrado com "zz".' } };
+    await expect(fichaAluno(db, { aluno: "zz" })).rejects.toThrow(AvisoError);
   });
 
   it("mensagem MCP do banco (ex.: categoria inexistente) chega ao usuário", async () => {

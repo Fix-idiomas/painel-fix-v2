@@ -149,3 +149,19 @@ export const prepararLancamentoInput = z.strictObject({
 export type LancamentosArgs = z.infer<typeof lancamentosInput>;
 export type PrepararBaixaLancamentosArgs = z.infer<typeof prepararBaixaLancamentosInput>;
 export type PrepararLancamentoArgs = z.infer<typeof prepararLancamentoInput>;
+
+// ---- Administrativo (somente leitura) ----
+
+export const fichaAlunoInput = z.strictObject({
+  aluno: z
+    .string()
+    .trim()
+    .min(2)
+    .max(100)
+    .describe("Nome (ou parte do nome) do aluno, ou o id. Se houver vários com o nome, volta a lista de candidatos."),
+});
+
+export const repasseProfessoresInput = z.strictObject(mesAnoShape);
+export const pendenciasCadastroInput = z.strictObject({});
+
+export type FichaAlunoArgs = z.infer<typeof fichaAlunoInput>;
