@@ -4,9 +4,12 @@
 import { SessionProvider } from "@/contexts/SessionContext";
 import AppShell from "@/components/AppShell";
 import SubscriptionGuard from "@/components/SubscriptionGuard";
+import InatividadeGuard from "@/components/InatividadeGuard";
 
 export default function AppLayout({ children }) {
   return (
+    // Sai sozinho após 4h sem uso neste aparelho (ver src/lib/inatividade.ts).
+    <InatividadeGuard>
     <SessionProvider>
       {/* Paywall: bloqueia o app sem assinatura ativa (libera /assinatura e /conta). */}
       <SubscriptionGuard>
@@ -18,5 +21,6 @@ export default function AppLayout({ children }) {
         </AppShell>
       </SubscriptionGuard>
     </SessionProvider>
+    </InatividadeGuard>
   );
 }
