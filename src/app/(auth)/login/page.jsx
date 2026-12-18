@@ -58,6 +58,8 @@ function LoginInner() {
   useEffect(() => {
     if (searchParams?.get("signup") === "ok") {
       setNotice("Conta criada. Confira seu e-mail pra confirmar o cadastro.");
+    } else if (searchParams?.get("expirou") === "1") {
+      setNotice("Por segurança, sua sessão foi encerrada após 4 horas sem uso. Entre novamente.");
     }
   }, [searchParams]);
 

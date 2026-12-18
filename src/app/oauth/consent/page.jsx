@@ -13,6 +13,7 @@
 //  - quem pode de fato usar o MCP é decidido no servidor (MCP_ALLOWED_USER_IDS):
 //    autorizar aqui com outra conta gera um token que o /api/mcp recusa.
 import { Suspense, useEffect, useState } from "react";
+import InatividadeGuard from "@/components/InatividadeGuard";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { safeRedirectUrl, hostOf, describeScopes } from "@/lib/oauthConsent";
@@ -158,8 +159,10 @@ function ConsentInner() {
 
 export default function OAuthConsentPage() {
   return (
+    <InatividadeGuard>
     <Suspense fallback={null}>
       <ConsentInner />
     </Suspense>
+    </InatividadeGuard>
   );
 }
