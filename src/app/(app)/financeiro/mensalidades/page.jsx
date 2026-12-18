@@ -313,7 +313,7 @@ export default function MensalidadesPage() {
           .from("payments")
           .select(
             "id, tenant_id, status, due_date, amount, " +
-              "student_name_snapshot, payer_name_snapshot, student_id, payer_id, paid_at, canceled_at"
+              "student_name_snapshot, payer_name_snapshot, student_id, payer_id, paid_at, paid_by_name, canceled_at"
           )
           .gte("due_date", start)
           .lt("due_date", end);
@@ -1060,6 +1060,9 @@ export default function MensalidadesPage() {
                         </td>
                         <td className="px-5 py-3 tabular-nums text-[var(--p-text-muted)]">
                           {fmtBRDate(r.paid_at)}
+                          {r.paid_at && r.paid_by_name && (
+                            <div className="text-[11px] text-[var(--p-text-faint)]">por {r.paid_by_name}</div>
+                          )}
                         </td>
                         <td className="px-5 py-3">
                           <span className={`p-chip ${cls}`}>
@@ -1138,6 +1141,7 @@ export default function MensalidadesPage() {
                       {r.paid_at && (
                         <div className="mt-1 text-[11px] text-[var(--p-text-faint)]">
                           Pago em {fmtBRDate(r.paid_at)}
+                          {r.paid_by_name ? ` por ${r.paid_by_name}` : ""}
                         </div>
                       )}
                     </div>

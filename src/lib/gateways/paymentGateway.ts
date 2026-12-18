@@ -12,6 +12,7 @@ interface PaymentRow {
   amount: number;
   status: PaymentStatus;
   paid_at: string | null;
+  paid_by_name?: string | null;
   canceled_at: string | null;
   cancel_note: string | null;
   student_name: string | null;
@@ -217,7 +218,7 @@ export const paymentGateway = {
       let q = supabase
         .from("payments")
         .select(
-          "id, student_id, payer_id, competence_month, due_date, amount, status, paid_at, canceled_at, cancel_note, student_name_snapshot, payer_name_snapshot"
+          "id, student_id, payer_id, competence_month, due_date, amount, status, paid_at, paid_by_name, canceled_at, cancel_note, student_name_snapshot, payer_name_snapshot"
         )
         .gte("due_date", mStart)
         .lt("due_date", monthEnd)
@@ -257,6 +258,7 @@ export const paymentGateway = {
       amount: r.amount,
       status: r.status as PaymentStatus,
       paid_at: r.paid_at,
+      paid_by_name: r.paid_by_name ?? null,
       canceled_at: r.canceled_at,
       cancel_note: r.cancel_note,
       student_name: r.student_name_snapshot,

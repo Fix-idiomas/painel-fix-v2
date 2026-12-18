@@ -157,7 +157,7 @@ export const expenseGateway = {
     let q = supabase
       .from("expense_entries")
       .select(
-        "id, template_id, title_snapshot, category, amount, competence_month, due_date, status, paid_at, canceled_at, cancel_note, cost_center, created_at, updated_at"
+        "id, template_id, title_snapshot, category, amount, competence_month, due_date, status, paid_at, paid_by_name, canceled_at, cancel_note, cost_center, created_at, updated_at"
       )
       .eq("competence_month", mStart)
       .order("due_date", { ascending: true })

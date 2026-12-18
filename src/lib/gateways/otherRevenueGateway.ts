@@ -131,7 +131,7 @@ export const otherRevenueGateway = {
       }
     }
 
-    const baseFields = "id, title, category, amount, competence_month, due_date, status, paid_at, canceled_at, cancel_note, cost_center, created_at, updated_at";
+    const baseFields = "id, title, category, amount, competence_month, due_date, status, paid_at, paid_by_name, canceled_at, cancel_note, cost_center, created_at, updated_at";
     const extendedFields = [
       baseFields,
       "template_id",

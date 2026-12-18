@@ -513,6 +513,9 @@ function OutrasReceitasPage() {
                         </td>
                         <td className="px-5 py-3">
                           <span className={`p-chip ${sb.cls}`}>{sb.label}</span>
+                          {r.status === "paid" && r.paid_by_name && (
+                            <div className="mt-0.5 text-[11px] text-[var(--p-text-faint)]">por {r.paid_by_name}</div>
+                          )}
                         </td>
                         <td className="px-5 py-3 text-right font-semibold tabular-nums text-[var(--p-success)]">
                           +{fmtBRL(r.amount)}
@@ -572,7 +575,12 @@ function OutrasReceitasPage() {
                               {p.index}/{p.total}
                             </span>
                           )}
-                          <span className={`p-chip ${sb.cls}`}>{sb.label}</span>
+                          <span
+                            className={`p-chip ${sb.cls}`}
+                            title={r.status === "paid" && r.paid_by_name ? `Pago por ${r.paid_by_name}` : undefined}
+                          >
+                            {sb.label}
+                          </span>
                         </div>
                       </div>
                       <div className="text-right shrink-0">
