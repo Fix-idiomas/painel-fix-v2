@@ -272,18 +272,26 @@ function ResultadoBaixaLancamentos({ r }) {
 
 // ─── Novo gasto / outra receita ──────────────────────────────────
 function ResumoNovoLancamento({ resumo }) {
+  const n = Number(resumo.parcelas) || 1;
+  const lista = resumo.lista_parcelas || [];
   return (
+    <>
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
       <div className="col-span-2">
         <dt className="text-[var(--p-text-muted)]">Descrição</dt>
         <dd className="font-medium">{resumo.descricao}</dd>
       </div>
       <div>
-        <dt className="text-[var(--p-text-muted)]">Valor</dt>
+        <dt className="text-[var(--p-text-muted)]">{n > 1 ? "Valor de cada parcela" : "Valor"}</dt>
         <dd className="text-lg font-semibold">{money(resumo.valor)}</dd>
+        {n > 1 && (
+          <dd className="text-xs text-[var(--p-text-muted)]">
+            {n} parcelas · total {money(resumo.total)}
+          </dd>
+        )}
       </div>
       <div>
-        <dt className="text-[var(--p-text-muted)]">Vencimento</dt>
+        <dt className="text-[var(--p-text-muted)]">{n > 1 ? "1º vencimento" : "Vencimento"}</dt>
         <dd className="font-medium">
           {fmtBRDate(resumo.vencimento)} <span className="text-xs text-[var(--p-text-muted)]">(competência {resumo.competencia})</span>
         </dd>
@@ -299,10 +307,39 @@ function ResumoNovoLancamento({ resumo }) {
       <div className="col-span-2">
         <dt className="text-[var(--p-text-muted)]">Situação ao lançar</dt>
         <dd className="font-medium">
-          {resumo.pago_em ? `já pago em ${fmtBRDate(resumo.pago_em)}` : "pendente"}
+          {resumo.pago_em
+            ? n > 1
+              ? `1ª parcela já paga em ${fmtBRDate(resumo.pago_em)}; as demais pendentes`
+              : `já pago em ${fmtBRDate(resumo.pago_em)}`
+            : "pendente"}
         </dd>
       </div>
     </dl>
+    {lista.length > 0 && (
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-[var(--p-text-muted)]">
+            <tr>
+              <th className="py-2 pr-3 font-medium">Parcela</th>
+              <th className="py-2 pr-3 font-medium">Vencimento</th>
+              <th className="py-2 pr-3 text-right font-medium">Valor</th>
+              <th className="py-2 font-medium">Situação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lista.map((p) => (
+              <tr key={p.parcela} className="border-t border-[var(--p-border)]">
+                <td className="py-2 pr-3 tabular-nums">{p.parcela}</td>
+                <td className="py-2 pr-3">{fmtBRDate(p.vencimento)}</td>
+                <td className="py-2 pr-3 text-right">{money(p.valor)}</td>
+                <td className="py-2">{p.pago_em ? `paga em ${fmtBRDate(p.pago_em)}` : "pendente"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+    </>
   );
 }
 
@@ -310,9 +347,18 @@ function ResultadoNovoLancamento({ r }) {
   return (
     <p className="flex items-center gap-2 font-semibold text-[var(--p-success)]">
       <CheckCircle2 className="h-5 w-5" />
-      {r.tipo === "gasto" ? "Gasto lançado" : "Outra receita lançada"} · {r.descricao} · {money(r.valor)} · venc.{" "}
-      {fmtBRDate(r.vencimento)}
-      {r.pago_em ? ` · pago em ${fmtBRDate(r.pago_em)}` : ""}
+      {Number(r.parcelas) > 1 ? (
+        <>
+          {r.tipo === "gasto" ? "Gasto lançado" : "Outra receita lançada"} em {r.parcelas} parcelas · {r.descricao} ·{" "}
+          {money(r.valor)} cada (total {money(r.total)}) · de {fmtBRDate(r.vencimento)} a {fmtBRDate(r.ultimo_vencimento)}
+        </>
+      ) : (
+        <>
+          {r.tipo === "gasto" ? "Gasto lançado" : "Outra receita lançada"} · {r.descricao} · {money(r.valor)} · venc.{" "}
+          {fmtBRDate(r.vencimento)}
+        </>
+      )}
+      {r.pago_em ? ` · ${Number(r.parcelas) > 1 ? "1ª paga" : "pago"} em ${fmtBRDate(r.pago_em)}` : ""}
     </p>
   );
 }

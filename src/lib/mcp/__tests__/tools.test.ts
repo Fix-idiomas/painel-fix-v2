@@ -287,10 +287,23 @@ describe("gastos e outras receitas", () => {
     const r = await prepararLancamento(db, { tipo: "gasto", descricao: "Uber", valor: 37.5, vencimento: "2026-12-17", categoria: "transporte", centro_custo: "PF" });
     expect(db.rpc).toHaveBeenCalledWith("mcp_lancamento_preparar", {
       p_tipo: "gasto", p_descricao: "Uber", p_valor: 37.5, p_vencimento: "2026-12-17",
-      p_categoria: "transporte", p_centro_custo: "PF", p_pago_em: null,
+      p_categoria: "transporte", p_centro_custo: "PF", p_pago_em: null, p_parcelas: 1,
     });
     expect(r).toMatchObject({ link_confirmacao: `https://fixdash.com.br/mcp/confirmar/${COD}` });
     expect(String(r.proximo_passo)).toMatch(/NADA FOI LANÇADO/);
+  });
+
+  it("preparar_lancamento parcelado: um único pedido com p_parcelas; 0 ou 49 recusados antes do banco", async () => {
+    db._rpcResults.mcp_lancamento_preparar = { data: { codigo_confirmacao: COD, parcelas: 7, total: 2100 }, error: null };
+    const r = await prepararLancamento(db, { tipo: "outra_receita", descricao: "Curso", valor: 300, vencimento: "2027-01-10", parcelas: 7 });
+    expect(db.rpc).toHaveBeenCalledTimes(1);
+    expect(db.rpc).toHaveBeenCalledWith("mcp_lancamento_preparar", expect.objectContaining({ p_parcelas: 7, p_valor: 300 }));
+    expect(r).toMatchObject({ parcelas: 7, link_confirmacao: `https://fixdash.com.br/mcp/confirmar/${COD}` });
+    db.rpc.mockClear();
+    await expect(prepararLancamento(db, { tipo: "gasto", descricao: "x", valor: 1, vencimento: "2026-12-17", parcelas: 0 })).rejects.toThrow();
+    await expect(prepararLancamento(db, { tipo: "gasto", descricao: "x", valor: 1, vencimento: "2026-12-17", parcelas: 49 })).rejects.toThrow();
+    await expect(prepararLancamento(db, { tipo: "gasto", descricao: "x", valor: 1, vencimento: "2026-12-17", parcelas: 2.5 })).rejects.toThrow();
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 
   it("recusa parâmetros inválidos antes do banco", async () => {

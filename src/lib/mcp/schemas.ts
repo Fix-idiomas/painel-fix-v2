@@ -143,7 +143,18 @@ export const prepararLancamentoInput = z.strictObject({
   centro_custo: z.enum(["PJ", "PF"]).optional().describe("Só para gasto: PJ (padrão) ou PF."),
   pago_em: dataSchema
     .optional()
-    .describe("Se já foi pago/recebido, a data (AAAA-MM-DD; não futura). Omita para lançar como pendente."),
+    .describe(
+      "Se já foi pago/recebido, a data (AAAA-MM-DD; não futura). Omita para lançar como pendente. Parcelado: vale só para a 1ª parcela."
+    ),
+  parcelas: z
+    .number()
+    .int()
+    .min(1)
+    .max(48)
+    .optional()
+    .describe(
+      "Número de parcelas mensais (1–48; padrão 1). 'valor' é o de CADA parcela; 'vencimento' é o da 1ª; as demais vencem no mesmo dia dos meses seguintes. Tudo num único link de confirmação."
+    ),
 });
 
 export type LancamentosArgs = z.infer<typeof lancamentosInput>;
