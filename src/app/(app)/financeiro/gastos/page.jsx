@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/contexts/SessionContext";
 import { financeGateway } from "@/lib/financeGateway";
+import { parcelaDoLancamento } from "@/lib/gateways/helpers";
 import {
   Search,
   Plus,
@@ -178,6 +179,16 @@ export default function GastosPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [permChecked, canReadDB, ym, statusFilter, costCenter]);
+
+  // Parcela (ex.: 3/6) dos gastos gerados por recorrente "Por parcelas".
+  const templateById = useMemo(() => {
+    const m = new Map();
+    for (const t of templates || []) m.set(t.id, t);
+    return m;
+  }, [templates]);
+  function parcelaDe(r) {
+    return r?.template_id ? parcelaDoLancamento(templateById.get(r.template_id), r.competence_month) : null;
+  }
 
   async function loadTemplates() {
     const list = await financeGateway.listExpenseTemplates();
@@ -500,6 +511,14 @@ export default function GastosPage() {
                         </td>
                         <td className="px-5 py-3 font-medium">
                           {r.title_snapshot || "—"}
+                          {parcelaDe(r) && (
+                            <span
+                              className="ml-2 p-chip p-chip-neutral tabular-nums"
+                              title={`Parcela ${parcelaDe(r).index} de ${parcelaDe(r).total}`}
+                            >
+                              {parcelaDe(r).index}/{parcelaDe(r).total}
+                            </span>
+                          )}
                         </td>
                         <td className="px-5 py-3">
                           {r.category ? (
@@ -557,6 +576,11 @@ export default function GastosPage() {
                       <div className="min-w-0 flex-1">
                         <div className="font-medium truncate">
                           {r.title_snapshot || "—"}
+                          {parcelaDe(r) && (
+                            <span className="ml-1.5 text-xs font-normal tabular-nums text-[var(--p-text-muted)]">
+                              {parcelaDe(r).index}/{parcelaDe(r).total}
+                            </span>
+                          )}
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--p-text-muted)]">
                           <span>{fmtBR(r.due_date)}</span>
@@ -1176,6 +1200,8 @@ function TemplateFormModal({ initial, categories, templates, onClose, onSaved })
     if (form.recurrence_mode === "installments") {
       if (!form.installments || Number(form.installments) < 1)
         return setErr("Informe o número de parcelas (>= 1)");
+      if (!form.start_month)
+        return setErr("Informe o mês de início (a 1ª parcela) para contar as parcelas");
     }
     if (form.recurrence_mode === "until_month") {
       if (!form.end_month) return setErr("Informe o mês final");

@@ -45,6 +45,8 @@ export const expenseGateway = {
 
     if (mode === 'installments') {
       if (!inst) throw new Error("createExpenseTemplate: 'installments' é obrigatório quando recurrence_mode='installments'");
+      // Sem mês de início o limite de parcelas não tem de onde contar (geraria para sempre).
+      if (!sm) throw new Error("createExpenseTemplate: 'start_month' é obrigatório quando recurrence_mode='installments'");
       if (em) throw new Error("createExpenseTemplate: 'end_month' deve ser nulo quando recurrence_mode='installments'");
     }
     if (mode === 'until_month') {
@@ -113,6 +115,9 @@ export const expenseGateway = {
       }
       if (inst === null || inst === undefined) {
         throw new Error("updateExpenseTemplate: 'installments' é obrigatório quando recurrence_mode='installments'");
+      }
+      if (!patch.start_month) {
+        throw new Error("updateExpenseTemplate: 'start_month' é obrigatório quando recurrence_mode='installments'");
       }
     }
     if (mode === 'until_month') {

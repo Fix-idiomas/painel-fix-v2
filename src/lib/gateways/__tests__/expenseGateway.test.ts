@@ -26,6 +26,17 @@ describe("expenseGateway.createExpenseTemplate", () => {
     ).rejects.toThrow("'installments' é obrigatório");
   });
 
+  it("validates installments mode requires start_month (senão gera para sempre)", async () => {
+    await expect(
+      expenseGateway.createExpenseTemplate({
+        title: "Pneu",
+        recurrence_mode: "installments",
+        installments: 6,
+        start_month: null,
+      })
+    ).rejects.toThrow("'start_month' é obrigatório");
+  });
+
   it("validates until_month mode requires end_month", async () => {
     await expect(
       expenseGateway.createExpenseTemplate({
