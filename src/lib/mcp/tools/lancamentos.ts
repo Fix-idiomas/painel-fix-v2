@@ -64,6 +64,7 @@ export async function prepararLancamento(db: Db, rawArgs: PrepararLancamentoArgs
     p_categoria: a.categoria ?? null,
     p_centro_custo: a.centro_custo ?? null,
     p_pago_em: a.pago_em ?? null,
+    p_parcelas: a.parcelas ?? 1,
   });
   const d = comLink(checkEscrita<Record<string, unknown>>(res, "novo lançamento"));
   return { ...d, proximo_passo: "NADA FOI LANÇADO AINDA. " + AVISO_CONFIRMACAO };

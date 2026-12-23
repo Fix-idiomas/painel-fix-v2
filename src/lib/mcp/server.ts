@@ -31,7 +31,7 @@ function paramsParaLog(args: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (args && typeof args === "object") {
     const a = args as Record<string, unknown>;
-    for (const k of ["data", "mes", "ano", "pago_em", "codigo_confirmacao", "turma_id", "hora", "duracao_horas", "limite", "tipo", "de", "ate", "situacao", "vencimento", "centro_custo", "aluno_id", "turma_destino_id", "turma_origem_id"]) {
+    for (const k of ["data", "mes", "ano", "pago_em", "codigo_confirmacao", "turma_id", "hora", "duracao_horas", "limite", "tipo", "de", "ate", "situacao", "vencimento", "centro_custo", "aluno_id", "turma_destino_id", "turma_origem_id", "parcelas"]) {
       const v = a[k];
       if ((typeof v === "string" && v.length <= 40) || typeof v === "number") out[k] = v;
     }

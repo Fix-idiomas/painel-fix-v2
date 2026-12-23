@@ -221,7 +221,8 @@ export const WRITE_TOOLS: ToolDef[] = [
     title: "Preparar novo gasto ou outra receita",
     description:
       "Prepara um NOVO lançamento: gasto (conta a pagar; categoria de categorias_gasto, centro PJ ou PF) ou outra " +
-      "receita (categoria livre). Pode já vir pago (pago_em). NÃO grava nada: devolve um resumo e um " +
+      "receita (categoria livre). Pode já vir pago (pago_em). Pode ser PARCELADO (parcelas: 2–48; valor = de cada " +
+      "parcela; a série inteira num único link, com '(1/N)' no título). NÃO grava nada: devolve um resumo e um " +
       "link_confirmacao; só é lançado quando o USUÁRIO abre o link, logado no fixdash, e clica em Confirmar (vale 15 " +
       "minutos). Leia 'avisos' (ex.: lançamento igual já existe).",
     inputSchema: prepararLancamentoInput,
