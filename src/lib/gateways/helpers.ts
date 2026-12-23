@@ -121,6 +121,20 @@ export function monthsBetween(
   return (Yb - Ya) * 12 + (Mb - Ma);
 }
 
+// Parcela de um lançamento gerado por uma recorrente "Por parcelas":
+// { index, total } (ex.: 3 de 6) ou null se não for parcelado / fora da série.
+export function parcelaDoLancamento(
+  t: { recurrence_mode?: string | null; start_month?: string | null; installments?: number | null } | null | undefined,
+  competenceMonth: string | null | undefined
+): { index: number; total: number } | null {
+  if (!t || t.recurrence_mode !== "installments") return null;
+  const total = Number(t.installments);
+  if (!Number.isFinite(total) || total < 2) return null; // "1 parcela" não é parcelamento
+  const diff = monthsBetween(t.start_month ?? null, competenceMonth ?? null);
+  if (diff == null || diff < 0 || diff >= total) return null;
+  return { index: diff + 1, total };
+}
+
 // Verifica se um template está ativo para um determinado mês de competência
 export function isRecurrenceActiveForMonth(
   t: RecurrenceTemplate,

@@ -17,6 +17,7 @@ const {
   addDaysISO,
   tzToday,
   weekdayInTz,
+  parcelaDoLancamento,
 } = await import("../helpers");
 
 // --- mapErr ---
@@ -261,5 +262,22 @@ describe("weekdayInTz (A4)", () => {
   });
   it("data inválida → null", () => {
     expect(weekdayInTz("lixo")).toBeNull();
+  });
+});
+
+describe("parcelaDoLancamento", () => {
+  const pneu = { recurrence_mode: "installments", start_month: "2026-01-01", installments: 6 };
+  it("calcula a parcela pelo mês de competência", () => {
+    expect(parcelaDoLancamento(pneu, "2026-01-01")).toEqual({ index: 1, total: 6 });
+    expect(parcelaDoLancamento(pneu, "2026-03-01")).toEqual({ index: 3, total: 6 });
+    expect(parcelaDoLancamento(pneu, "2026-06-01")).toEqual({ index: 6, total: 6 });
+  });
+  it("fora da série, sem início, 1 parcela ou não parcelado → null", () => {
+    expect(parcelaDoLancamento(pneu, "2025-12-01")).toBeNull();
+    expect(parcelaDoLancamento(pneu, "2026-07-01")).toBeNull();
+    expect(parcelaDoLancamento({ ...pneu, start_month: null }, "2026-03-01")).toBeNull();
+    expect(parcelaDoLancamento({ ...pneu, installments: 1 }, "2026-01-01")).toBeNull();
+    expect(parcelaDoLancamento({ recurrence_mode: "indefinite", start_month: "2026-01-01", installments: null }, "2026-01-01")).toBeNull();
+    expect(parcelaDoLancamento(null, "2026-01-01")).toBeNull();
   });
 });
